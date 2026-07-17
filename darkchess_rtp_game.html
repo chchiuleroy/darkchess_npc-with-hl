@@ -1,0 +1,1860 @@
+<meta charset="utf-8">
+<title>暗棋・博弈場</title>
+<style>
+  :root {
+    --jade-900: #0a2620;
+    --jade-700: #0f3a30;
+    --jade-600: #144a3d;
+    --walnut-950: #15100b;
+    --walnut-900: #1c1510;
+    --walnut-800: #291f17;
+    --gold-500: #c9a04a;
+    --gold-300: #e6c878;
+    --gold-100: #f5e6bf;
+    --lacquer-600: #a8402c;
+    --lacquer-400: #c85f45;
+    --ink-900: #201c18;
+    --ivory-100: #ece2c8;
+    --ivory-200: #f4ecd8;
+    --felt-line: rgba(230, 200, 120, 0.14);
+    --shadow-deep: rgba(0, 0, 0, 0.55);
+    font-size: 16px;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background:
+      radial-gradient(ellipse 120% 80% at 50% -10%, rgba(230, 200, 120, 0.08), transparent 60%),
+      linear-gradient(180deg, var(--walnut-950), var(--walnut-900) 40%, var(--walnut-950));
+    color: var(--ivory-100);
+    font-family: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: clamp(16px, 4vw, 40px);
+    overflow-x: hidden;
+  }
+
+  .masthead {
+    text-align: center;
+    margin-bottom: clamp(18px, 3vw, 30px);
+  }
+
+  .masthead .eyebrow {
+    font-size: 0.72rem;
+    letter-spacing: 0.32em;
+    color: var(--gold-300);
+    text-transform: uppercase;
+    opacity: 0.85;
+  }
+
+  .masthead h1 {
+    font-family: 'Noto Serif TC', 'Source Han Serif TC', PMingLiU, 'Microsoft JhengHei', serif;
+    font-size: clamp(1.9rem, 4vw, 2.6rem);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    margin: 6px 0 4px;
+    text-wrap: balance;
+    color: var(--ivory-200);
+    text-shadow: 0 2px 18px rgba(230, 200, 120, 0.18);
+  }
+
+  .masthead p {
+    font-size: 0.88rem;
+    color: rgba(236, 226, 200, 0.55);
+    margin: 0;
+    letter-spacing: 0.02em;
+  }
+
+  .table {
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(260px, 320px);
+    gap: clamp(18px, 3vw, 32px);
+    align-items: start;
+    width: 100%;
+    max-width: 980px;
+  }
+
+  @media (max-width: 760px) {
+    .table { grid-template-columns: 1fr; justify-items: center; }
+  }
+
+  /* ---------- board ---------- */
+
+  .board-frame {
+    position: relative;
+    width: min(100%, 450px);
+    padding: clamp(14px, 2.4vw, 22px);
+    border-radius: 18px;
+    background:
+      linear-gradient(155deg, #3a2717, #241609 55%, #1a0f06);
+    box-shadow:
+      0 30px 60px var(--shadow-deep),
+      inset 0 0 0 1px rgba(230, 200, 120, 0.16),
+      inset 0 2px 6px rgba(255, 220, 160, 0.08);
+  }
+
+  .board-felt {
+    position: relative;
+    background:
+      radial-gradient(ellipse 140% 100% at 50% 0%, var(--jade-600), var(--jade-700) 55%, var(--jade-900));
+    border-radius: 10px;
+    padding: clamp(10px, 2vw, 16px);
+    box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.5), inset 0 0 0 1px var(--felt-line);
+  }
+
+  .board-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    grid-template-rows: repeat(8, 1fr);
+    gap: clamp(6px, 1.4vw, 10px);
+    width: min(78vw, 340px);
+    aspect-ratio: 4 / 8;
+  }
+
+  .tile {
+    position: relative;
+    border-radius: 50%;
+    cursor: pointer;
+    outline: none;
+  }
+
+  .tile .coin {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+  }
+
+  /* 翻棋視覺不用 3D transform 翻轉——改成直接切換正/背面兩個 div 的顯示，
+     保證正確：不會有翻轉角度算錯、卡在中間、或翻回去的可能性 */
+  .face {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Noto Serif TC', 'Source Han Serif TC', PMingLiU, 'Microsoft JhengHei', serif;
+    font-weight: 700;
+    font-size: clamp(1.05rem, 3.4vw, 1.5rem);
+    user-select: none;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    pointer-events: none;
+  }
+
+  .face.back {
+    opacity: 1;
+    background:
+      radial-gradient(circle at 35% 30%, #6b4a28, #3c2712 65%, #241407);
+    box-shadow:
+      inset 0 0 0 2px rgba(230, 200, 120, 0.35),
+      inset 0 6px 10px rgba(255, 220, 160, 0.12),
+      0 3px 6px rgba(0, 0, 0, 0.45);
+  }
+
+  .face.back::after {
+    content: "";
+    position: absolute;
+    inset: 22%;
+    border-radius: 50%;
+    border: 1.5px solid rgba(230, 200, 120, 0.3);
+  }
+
+  .face.front {
+    background: radial-gradient(circle at 32% 28%, var(--ivory-200), var(--ivory-100) 70%);
+    box-shadow:
+      inset 0 0 0 2px rgba(160, 120, 40, 0.35),
+      inset 0 -6px 10px rgba(120, 90, 30, 0.15),
+      0 3px 8px rgba(0, 0, 0, 0.4);
+  }
+
+  .tile.revealed .face.back { opacity: 0; }
+  .tile.revealed .face.front { opacity: 1; }
+
+  .face.front.red { color: var(--lacquer-600); }
+  .face.front.black { color: var(--ink-900); }
+
+  .tile.empty { cursor: default; }
+  .tile.empty .coin { visibility: hidden; }
+
+  .tile.selectable::after,
+  .tile.target::after {
+    content: "";
+    position: absolute;
+    inset: -5px;
+    border-radius: 50%;
+    pointer-events: none;
+  }
+
+  .tile.selected .coin { filter: drop-shadow(0 0 0 var(--gold-300)); }
+  .tile.selected::after {
+    content: "";
+    position: absolute;
+    inset: -6px;
+    border-radius: 50%;
+    box-shadow: 0 0 0 3px var(--gold-300), 0 0 16px 2px rgba(230, 200, 120, 0.55);
+    pointer-events: none;
+  }
+
+  .tile.target::after {
+    box-shadow: 0 0 0 3px rgba(230, 200, 120, 0.85);
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 0.55; }
+    50% { opacity: 1; }
+  }
+
+  /* hover 提示改用 box-shadow，完全不碰 transform，
+     保證不會跟 .revealed 的 rotateY(180deg) 互相干擾、抵銷翻開狀態 */
+  .tile.own-turn:hover { box-shadow: 0 0 0 2px rgba(230, 200, 120, 0.4); }
+
+  .tile:focus-visible {
+    outline: 2px dashed rgba(230, 200, 120, 0.8);
+    outline-offset: 4px;
+    border-radius: 50%;
+  }
+
+  /* ---------- side rail ---------- */
+  .board-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; padding: 0 2px; }
+  .board-kicker { display: block; font-size: 0.66rem; letter-spacing: 0.14em; color: rgba(236, 226, 200, 0.5); }
+  .board-turn { display: block; margin-top: 3px; font-family: 'Noto Serif TC', 'Source Han Serif TC', serif; font-size: 1.05rem; color: var(--ivory-200); }
+  .action-chip { flex: 0 0 auto; border: 1px solid rgba(230, 200, 120, 0.3); border-radius: 999px; padding: 6px 10px; font-size: 0.76rem; color: var(--gold-300); background: rgba(230, 200, 120, 0.08); }
+  .action-chip.waiting { color: rgba(236, 226, 200, 0.55); border-color: rgba(236, 226, 200, 0.16); background: rgba(0, 0, 0, 0.14); }
+  .tile.flippable::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; pointer-events: none; box-shadow: inset 0 0 0 2px rgba(230, 200, 120, 0.22); }
+  .tile.selectable::after { box-shadow: 0 0 0 2px rgba(143, 209, 158, 0.82), 0 0 12px rgba(143, 209, 158, 0.24); }
+  .tile.capture-target::after { box-shadow: 0 0 0 3px rgba(200, 95, 69, 0.9), 0 0 16px rgba(200, 95, 69, 0.35); }
+  .board-frame .status-line { margin-top: 12px; padding: 9px 12px; border-radius: 9px; background: rgba(0, 0, 0, 0.18); }
+  .board-guide { display: flex; justify-content: center; flex-wrap: wrap; gap: 7px 12px; margin-top: 10px; color: rgba(236, 226, 200, 0.56); font-size: 0.72rem; }
+  .board-guide span { display: inline-flex; align-items: center; gap: 5px; }
+  .guide-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .guide-dot.own { background: #8fd19e; }
+  .guide-dot.move { background: var(--gold-300); }
+  .guide-dot.capture { background: var(--lacquer-400); }
+
+
+  .rail {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: 100%;
+  }
+
+  .card {
+    background: linear-gradient(160deg, var(--walnut-800), var(--walnut-900));
+    border-radius: 14px;
+    padding: 16px 18px;
+    box-shadow: 0 16px 30px var(--shadow-deep), inset 0 0 0 1px rgba(230, 200, 120, 0.12);
+  }
+
+  .wallet-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+
+  .wallet-label {
+    font-size: 0.72rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: rgba(236, 226, 200, 0.5);
+  }
+
+  .wallet-value {
+    font-family: ui-monospace, 'SF Mono', 'Cascadia Mono', Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 1.9rem;
+    font-weight: 600;
+    color: var(--gold-300);
+  }
+
+  .side-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 8px;
+  }
+
+  .side-badge {
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(230, 200, 120, 0.12);
+    color: rgba(236, 226, 200, 0.6);
+  }
+  .side-badge.red {
+    background: rgba(168, 64, 44, 0.22);
+    color: var(--lacquer-400);
+  }
+  .side-badge.black {
+    background: rgba(20, 20, 20, 0.4);
+    color: var(--ivory-200);
+    box-shadow: inset 0 0 0 1px rgba(230, 200, 120, 0.25);
+  }
+  .side-badge.undecided {
+    color: var(--gold-300);
+    background: rgba(230, 200, 120, 0.12);
+    animation: badge-pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes badge-pulse {
+    0%, 100% { opacity: 0.55; box-shadow: inset 0 0 0 1px rgba(230, 200, 120, 0.2); }
+    50%      { opacity: 1;    box-shadow: inset 0 0 0 1px rgba(230, 200, 120, 0.5), 0 0 12px rgba(230, 200, 120, 0.35); }
+  }
+  .onboarding-tip {
+    text-align: center;
+    font-size: 0.82rem;
+    color: var(--gold-300);
+    background: rgba(230, 200, 120, 0.08);
+    border: 1px dashed rgba(230, 200, 120, 0.4);
+    border-radius: 8px;
+    padding: 8px 12px;
+    margin-top: 10px;
+    line-height: 1.5;
+  }
+  .onboarding-tip b { color: var(--ivory-200); }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 12px;
+  }
+
+  .stat {
+    background: rgba(0, 0, 0, 0.2);
+    border-radius: 8px;
+    padding: 8px 10px;
+  }
+
+  .stat .k {
+    font-size: 0.66rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: rgba(236, 226, 200, 0.45);
+  }
+
+  .stat .v {
+    font-family: ui-monospace, 'SF Mono', 'Cascadia Mono', Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 1.05rem;
+    color: var(--ivory-200);
+  }
+
+  .clock-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 14px;
+  }
+
+  .clock-ring {
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: ui-monospace, 'SF Mono', 'Cascadia Mono', Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--ivory-200);
+    background: conic-gradient(var(--gold-500) calc(var(--pct, 100) * 1%), rgba(0,0,0,0.35) 0);
+    transition: background 0.3s linear;
+  }
+  .clock-ring::before {
+    content: "";
+    position: absolute;
+  }
+  .clock-inner {
+    width: 46px; height: 46px; border-radius: 50%;
+    background: var(--walnut-900);
+    display: flex; align-items: center; justify-content: center;
+    font-family: ui-monospace, 'SF Mono', 'Cascadia Mono', Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.86rem;
+  }
+  .clock-wrap { position: relative; width: 46px; height: 46px; }
+  .clock-wrap .clock-inner { position: absolute; inset: 3px; }
+
+  .clock-label {
+    font-size: 0.78rem;
+    color: rgba(236, 226, 200, 0.6);
+    line-height: 1.4;
+  }
+  .clock-label b { color: var(--ivory-200); font-weight: 600; }
+
+  .btn {
+    appearance: none;
+    border: none;
+    border-radius: 10px;
+    padding: 12px 16px;
+    font-family: inherit;
+    font-size: 0.92rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    cursor: pointer;
+    width: 100%;
+    transition: transform 0.15s ease, filter 0.15s ease;
+  }
+  .btn:focus-visible { outline: 2px solid var(--gold-300); outline-offset: 2px; }
+  .btn:active { transform: scale(0.98); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .btn-primary {
+    background: linear-gradient(160deg, var(--gold-300), var(--gold-500));
+    color: var(--walnut-950);
+  }
+  .btn-primary:not(:disabled):hover { filter: brightness(1.08); }
+
+  .btn-ghost {
+    background: rgba(230, 200, 120, 0.1);
+    color: var(--gold-300);
+    box-shadow: inset 0 0 0 1px rgba(230, 200, 120, 0.3);
+  }
+  .btn-ghost:not(:disabled):hover { background: rgba(230, 200, 120, 0.18); }
+
+  .odds-toggle {
+    background: none; border: none; color: rgba(236, 226, 200, 0.45);
+    font-size: 0.72rem; letter-spacing: 0.05em; cursor: pointer;
+    padding: 0; margin-top: 10px; text-decoration: underline; text-underline-offset: 3px;
+  }
+  .odds-toggle:hover { color: var(--gold-300); }
+
+  .odds-table {
+    margin-top: 10px;
+    font-size: 0.76rem;
+    border-collapse: collapse;
+    width: 100%;
+  }
+  .odds-table td { padding: 3px 0; color: rgba(236, 226, 200, 0.75); }
+  .odds-table td:last-child { text-align: right; font-family: ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+  .odds-table tr.win td { color: var(--gold-300); }
+
+  .log-card { flex: 1; min-height: 120px; max-height: 220px; overflow-y: auto; }
+  .log-title { font-size: 0.72rem; letter-spacing: 0.18em; text-transform: uppercase; color: rgba(236, 226, 200, 0.5); margin-bottom: 8px; }
+  .log-list { display: flex; flex-direction: column-reverse; gap: 5px; font-size: 0.82rem; }
+  .log-list div { display: flex; justify-content: space-between; gap: 8px; color: rgba(236, 226, 200, 0.75); }
+  .log-list div b { font-family: ui-monospace, monospace; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .log-list .pos b { color: #8fd19e; }
+  .log-list .neg b { color: var(--lacquer-400); }
+
+  .status-line {
+    text-align: center;
+    font-size: 0.86rem;
+    color: var(--gold-300);
+    min-height: 1.4em;
+    margin-top: 10px;
+    letter-spacing: 0.02em;
+  }
+
+  .no-move-hint {
+    text-align: center;
+    font-size: 0.78rem;
+    color: var(--ivory-200);
+    background: rgba(168, 64, 44, 0.18);
+    border: 1px solid rgba(230, 200, 120, 0.3);
+    border-radius: 8px;
+    padding: 8px 12px;
+    margin-top: 8px;
+    line-height: 1.5;
+  }
+  .no-move-hint b { color: var(--gold-300); }
+
+  .kbd-hint {
+    text-align: center;
+    font-size: 0.7rem;
+    color: rgba(236, 226, 200, 0.4);
+    margin-top: 6px;
+    letter-spacing: 0.02em;
+  }
+
+  .clock-label small { display: block; font-size: 0.68rem; color: rgba(236, 226, 200, 0.4); margin-top: 2px; letter-spacing: 0.01em; }
+
+  .draw-meter {
+    margin-top: 14px;
+    padding: 8px 10px;
+    background: rgba(0, 0, 0, 0.2);
+    border-radius: 8px;
+  }
+  .draw-meter-head { font-size: 0.72rem; color: rgba(236, 226, 200, 0.6); letter-spacing: 0.02em; margin-bottom: 5px; }
+  .draw-meter-head b { color: var(--ivory-200); font-family: ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+  .draw-meter-bar { height: 5px; background: rgba(0, 0, 0, 0.35); border-radius: 3px; overflow: hidden; }
+  .draw-meter-fill { height: 100%; width: 0%; background: var(--gold-300); border-radius: 3px; transition: width 0.3s ease, background 0.3s ease; }
+  .draw-meter.warn .draw-meter-fill { background: var(--lacquer-400); }
+  .draw-meter.warn .draw-meter-head { color: var(--lacquer-400); }
+
+  .captured-card { padding: 10px 14px; }
+  .captured-row { display: flex; align-items: center; gap: 8px; min-height: 22px; }
+  .captured-row + .captured-row { margin-top: 6px; }
+  .captured-label { font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(236, 226, 200, 0.5); flex: 0 0 56px; }
+  .captured-list { font-family: 'Noto Serif TC', serif; font-size: 1rem; letter-spacing: 0.06em; line-height: 1.2; word-break: break-all; }
+  .captured-list .r { color: var(--lacquer-400); }
+  .captured-list .b { color: var(--ivory-200); }
+  .captured-list em { opacity: 0.35; font-style: normal; font-size: 0.78rem; }
+
+  /* ---------- modal ---------- */
+
+  .overlay {
+    position: fixed; inset: 0;
+    background: rgba(10, 8, 5, 0.72);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+    padding: 20px;
+  }
+  .overlay.show { display: flex; }
+
+  .modal {
+    background: linear-gradient(160deg, var(--walnut-800), var(--walnut-950));
+    border-radius: 16px;
+    padding: 28px 26px;
+    max-width: 340px;
+    text-align: center;
+    box-shadow: 0 30px 60px var(--shadow-deep), inset 0 0 0 1px rgba(230, 200, 120, 0.2);
+  }
+  .modal h2 {
+    font-family: 'Noto Serif TC', serif;
+    font-size: 1.3rem;
+    margin: 0 0 8px;
+    color: var(--ivory-200);
+  }
+  .modal p {
+    font-size: 0.86rem;
+    color: rgba(236, 226, 200, 0.65);
+    margin: 0 0 20px;
+    line-height: 1.6;
+  }
+  .modal .btn-row { display: flex; gap: 10px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .face, .btn { transition: none; }
+    .tile.target::after { animation: none; }
+    .side-badge.undecided { animation: none; opacity: 1; }
+  }
+</style>
+
+<div class="masthead">
+  <div class="eyebrow">DARK CHESS · WAGER TABLE</div>
+  <h1>暗棋・博弈場</h1>
+  <p>先手玩家 vs 最難電腦棋士・翻棋開局・吃子計酬</p>
+</div>
+
+<div class="table">
+  <div class="board-frame">
+    <div class="board-header" aria-live="polite">
+      <div><span class="board-kicker">&#30446;&#21069;&#22238;&#21512;</span><strong class="board-turn" id="turnTitle">&#28310;&#20633;&#20837;&#24231;</strong></div>
+      <span class="action-chip waiting" id="actionChip">&#25353;&#38283;&#26032;&#23616;&#38283;&#22987;</span>
+    </div>
+
+    <div class="board-felt">
+      <div class="board-grid" id="board"></div>
+    </div>
+    <div class="onboarding-tip" id="onboardingTip" style="display:none;">🎲 隨便翻一顆暗棋——翻到<b>紅方</b>你就是紅方，翻到<b>黑方</b>你就是黑方</div>
+    <div class="no-move-hint" id="noMoveHint" style="display:none;">⚠ 棋盤上還沒有任何空格（還沒發生過吃子）——這代表現在<b>任何棋子都無法移動</b>，只能翻棋，不是你的子被卡住</div>
+    <div class="status-line" id="statusLine">按「開新局」入座</div>
+
+    <div class="board-guide" aria-label="Game controls">
+      <span><i class="guide-dot own"></i>&#21487;&#36984;&#26827;&#23376;</span><span><i class="guide-dot move"></i>&#21487;&#36208;&#20301;&#32622;</span><span><i class="guide-dot capture"></i>&#21487;&#21507;&#30446;&#27161;</span>
+    </div>
+    <div class="kbd-hint">⌨ 方向鍵移動游標・Enter 選取／確認・Esc 取消選取</div>
+  </div>
+  <div class="rail">
+    <div class="card">
+      <div class="wallet-row">
+        <span class="wallet-label">籌碼餘額</span>
+        <span class="wallet-value" id="walletValue">0</span>
+      </div>
+
+      <div class="side-row">
+        <span class="wallet-label">你的陣營</span>
+        <span class="side-badge" id="sideBadge">尚未決定</span>
+      </div>
+
+      <div class="clock-row" id="clockRow" style="visibility:hidden;">
+        <div class="clock-wrap">
+          <div class="clock-ring" id="clockRing" style="--pct:100;">
+            <div class="clock-inner" id="clockText">30</div>
+          </div>
+        </div>
+        <div class="clock-label" id="clockLabel">暗棋未翻完，<b>翻棋</b>倒數<br><small>到 0 會問你要不要繼續</small></div>
+      </div>
+
+      <div class="draw-meter" id="drawMeter" style="display:none;">
+        <div class="draw-meter-head">連續無吃子 <b><span id="drawCount">0</span>/<span id="drawLimit">60</span></b> 步 → 判和</div>
+        <div class="draw-meter-bar"><div class="draw-meter-fill" id="drawFill"></div></div>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat"><div class="k">本局花費</div><div class="v" id="gameWagered">—</div></div>
+        <div class="stat"><div class="k">本局拿回</div><div class="v" id="gamePayout">—</div></div>
+        <div class="stat"><div class="k">累計 RTP</div><div class="v" id="rtpValue">—</div></div>
+        <div class="stat"><div class="k">已玩局數</div><div class="v" id="gamesPlayed">0</div></div>
+      </div>
+
+      <button class="odds-toggle" id="oddsToggle" type="button">顯示賠率表</button>
+      <table class="odds-table" id="oddsTable" style="display:none;"></table>
+    </div>
+
+    <div class="card" id="difficultyCard" style="padding:12px 14px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+        <span class="wallet-label">對手難度</span>
+        <select id="difficultySelect" style="flex:1; max-width:180px; padding:6px 8px; border-radius:6px; background:rgba(0,0,0,0.25); color:var(--ivory-200); border:1px solid rgba(230,200,120,0.3); font-family:inherit; font-size:0.82rem;">
+          <option value="rookie">新手（純隨機）</option>
+          <option value="casual">一般（能吃就吃）</option>
+          <option value="adept">熟手（避反吃）</option>
+          <option value="master" selected>大師（3 步搜索）</option>
+          <option value="challenger">挑戰（alpha-beta）</option>
+          <option value="elite">精英（belief-aware）</option>
+        </select>
+      </div>
+      <div style="font-size:0.68rem; color:rgba(236,226,200,0.45); margin-top:6px; line-height:1.4;">
+        對局中鎖定，下一局才生效｜新手 RTP 高，挑戰 RTP 低
+      </div>
+    </div>
+    <button class="btn btn-primary" id="newGameBtn" type="button">開新局（−20）</button>
+    <button class="btn btn-ghost" id="resignBtn" type="button" disabled>認輸本局（−30）</button>
+
+    <div class="card captured-card" id="capturedCard" style="display:none;">
+      <div class="captured-row"><span class="captured-label">你吃掉</span><span class="captured-list" id="capturedByPlayerList"></span></div>
+      <div class="captured-row"><span class="captured-label">你失去</span><span class="captured-list" id="capturedByOppList"></span></div>
+    </div>
+
+    <div class="card log-card">
+      <div class="log-title">動作紀錄</div>
+      <div class="log-list" id="logList"></div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h2 id="modalTitle">還要繼續嗎？</h2>
+    <p id="modalBody">你已經有一段時間沒有動作了。</p>
+    <div class="btn-row">
+      <button class="btn btn-ghost" id="modalEndBtn" type="button">結束本局</button>
+      <button class="btn btn-primary" id="modalContinueBtn" type="button">繼續</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------- rules engine (ported from darkchess_rtp_sim.py) ----------
+
+  const ROWS = 8, COLS = 4;
+  const KINDS_ORDER = ["soldier", "cannon", "horse", "chariot", "elephant", "advisor", "general"];
+  const RANK = Object.fromEntries(KINDS_ORDER.map((k, i) => [k, i + 1]));
+  const COUNTS = { general: 1, advisor: 2, elephant: 2, chariot: 2, horse: 2, cannon: 2, soldier: 5 };
+  const DIRECTIONS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+
+  const GLYPH = {
+    red: { general: "帥", advisor: "仕", elephant: "相", chariot: "俥", horse: "傌", cannon: "炮", soldier: "兵" },
+    black: { general: "將", advisor: "士", elephant: "象", chariot: "車", horse: "馬", cannon: "包", soldier: "卒" },
+  };
+
+  function idx(r, c) { return r * COLS + c; }
+  function neighbors(i) {
+    const r = Math.floor(i / COLS), c = i % COLS;
+    const out = [];
+    if (r > 0) out.push(idx(r - 1, c));
+    if (r < ROWS - 1) out.push(idx(r + 1, c));
+    if (c > 0) out.push(idx(r, c - 1));
+    if (c < COLS - 1) out.push(idx(r, c + 1));
+    return out;
+  }
+  function lineCells(i, dr, dc) {
+    let r = Math.floor(i / COLS) + dr, c = (i % COLS) + dc;
+    const out = [];
+    while (r >= 0 && r < ROWS && c >= 0 && c < COLS) {
+      out.push(idx(r, c));
+      r += dr; c += dc;
+    }
+    return out;
+  }
+  function canCapture(attacker, defender) {
+    if (attacker === "soldier" && defender === "general") return true;
+    if (attacker === "general" && defender === "soldier") return false;
+    return RANK[attacker] >= RANK[defender];
+  }
+  function opponentOf(color) { return color === "red" ? "black" : "red"; }
+
+  function legalActions(board, color) {
+    const actions = [];
+    for (let i = 0; i < board.length; i++) {
+      if (board[i] && !board[i].revealed) actions.push({ type: "flip", src: i, dst: null });
+    }
+    for (let i = 0; i < board.length; i++) {
+      const cell = board[i];
+      if (!cell || !cell.revealed || cell.color !== color) continue;
+      const kind = cell.kind;
+      if (kind === "cannon") {
+        for (const j of neighbors(i)) if (board[j] === null) actions.push({ type: "move", src: i, dst: j });
+        for (const [dr, dc] of DIRECTIONS) {
+          const line = lineCells(i, dr, dc);
+          let screen = false;
+          for (const j of line) {
+            if (!screen) { if (board[j] !== null) screen = true; continue; }
+            if (board[j] !== null) {
+              const tgt = board[j];
+              if (tgt.revealed && tgt.color !== color) actions.push({ type: "capture", src: i, dst: j });
+              break;
+            }
+          }
+        }
+      } else {
+        for (const j of neighbors(i)) {
+          const tgt = board[j];
+          if (tgt === null) actions.push({ type: "move", src: i, dst: j });
+          else if (tgt.revealed && tgt.color !== color && canCapture(kind, tgt.kind)) actions.push({ type: "capture", src: i, dst: j });
+        }
+      }
+    }
+    return actions;
+  }
+
+  function applyAction(board, action) {
+    if (action.type === "flip") {
+      board[action.src].revealed = true;
+      return { type: "flip" };
+    }
+    if (action.type === "move") {
+      board[action.dst] = board[action.src];
+      board[action.src] = null;
+      return { type: "move" };
+    }
+    const captured = board[action.dst];
+    board[action.dst] = board[action.src];
+    board[action.src] = null;
+    return { type: "capture", capturedKind: captured.kind, capturedColor: captured.color };
+  }
+
+  function isThreatened(board, square, byColor) {
+    return legalActions(board, byColor).some(a => a.type === "capture" && a.dst === square);
+  }
+  function applyCopy(board, action) {
+    const b2 = board.slice();
+    applyAction(b2, action);
+    return b2;
+  }
+
+  // opponent AI
+  // 舊版：capture 有就吃、flip 純隨機、單純 2-ply 淨值。玩家反映棋力太弱。
+  // 新版：
+  //   1) capture/move 用 3-ply negamax（自己 → 對手 → 自己），扣掉 flip 分支避免爆炸
+  //   2) flip 從純隨機改成啟發式評分：翻在敵子威脅範圍內是負分，翻在自己人旁邊是正分
+  //   3) 所有動作類型統一評分後選最高，不再「有 capture 就一定 capture」
+  const AI_SEARCH_DEPTH = 3; // 我方 → 對手 → 我方
+
+  function captureValue(board, action) {
+    return action.type === "capture" ? RANK[board[action.dst].kind] : 0;
+  }
+
+  // negamax 搜尋（忽略 flip 分支：暗棋期望值遞迴太貴，且對深度貢獻有限）
+  // 回傳「以 color 視角，從此步開始能拿到的淨吃子分數」
+  function negamax(board, color, depth) {
+    if (depth === 0) return 0;
+    const actions = legalActions(board, color).filter(a => a.type !== "flip");
+    if (!actions.length) return 0;
+    const opp = opponentOf(color);
+    let best = -Infinity;
+    for (const a of actions) {
+      const gain = a.type === "capture" ? RANK[board[a.dst].kind] : 0;
+      const board2 = applyCopy(board, a);
+      const value = gain - negamax(board2, opp, depth - 1);
+      if (value > best) best = value;
+    }
+    return best === -Infinity ? 0 : best;
+  }
+
+  // flip 啟發式：估「翻在這個位置」的期望風險/收益
+  // 只看鄰接關係（含炮的隔子攻擊），不對暗棋池做完整 marginalize
+  function flipHeuristic(board, position, myColor) {
+    const opp = opponentOf(myColor);
+    let worstThreat = 0; // 若翻到敵子/自子後，對手最大可能反擊
+    let friendlySupport = 0; // 鄰接自己人（保護 or 可被保護的可能）
+    let enemyAdjacentCount = 0;
+
+    // 一般攻擊：鄰接 4 格
+    for (const j of neighbors(position)) {
+      const cell = board[j];
+      if (!cell) continue;
+      if (!cell.revealed) continue;
+      if (cell.color === opp) {
+        enemyAdjacentCount++;
+        // 對手用 cell.kind 或更大的攻擊我方翻出來的子的機會
+        worstThreat = Math.max(worstThreat, RANK[cell.kind]);
+      } else {
+        friendlySupport += 1;
+      }
+    }
+
+    // 炮的隔子攻擊
+    for (const [dr, dc] of DIRECTIONS) {
+      const line = lineCells(position, dr, dc);
+      let screens = 0;
+      for (const j of line) {
+        if (board[j] === null) continue;
+        screens++;
+        if (screens === 2) {
+          const cell = board[j];
+          if (cell && cell.revealed && cell.color === opp && cell.kind === "cannon") {
+            worstThreat = Math.max(worstThreat, RANK.cannon);
+          }
+          break;
+        }
+      }
+    }
+
+    // 綜合分數：威脅越大越糟；有自己人在旁邊補正
+    // 尺度盡量跟 negamax 對齊（−29 ~ +29 級距）
+    const threatPenalty = -worstThreat * 0.6; // 折半以承認「翻到不一定是敵子」
+    const supportBonus = friendlySupport * 0.4;
+    return threatPenalty + supportBonus;
+  }
+
+  function scoreAction(board, color, action, opp) {
+    if (action.type === "flip") {
+      // 加小噪聲避免多顆同分時每次都選同一顆
+      return flipHeuristic(board, action.src, color) + (Math.random() - 0.5) * 0.2;
+    }
+    const gain = captureValue(board, action);
+    const board2 = applyCopy(board, action);
+    // depth-1 是因為當前這步已算，剩下要看對手 → 我方
+    const followUp = negamax(board2, opp, AI_SEARCH_DEPTH - 1);
+    return gain - followUp;
+  }
+
+  function chooseOpponentActionMaster(board, color) {
+    // 現況版：3-ply negamax + flip 啟發式（對應「大師」難度）
+    const actions = legalActions(board, color);
+    if (!actions.length) return null;
+    const opp = opponentOf(color);
+    let best = actions[0];
+    let bestScore = -Infinity;
+    for (const a of actions) {
+      const s = scoreAction(board, color, a, opp);
+      if (s > bestScore) { bestScore = s; best = a; }
+    }
+    return best;
+  }
+
+  // ---------- 新增 4 級 policy（新手/一般/熟手/挑戰）：對應 sim.py skill 1/2/4 + Phase 1 v1 ----------
+
+  function pickRandom(pool) { return pool[Math.floor(Math.random() * pool.length)]; }
+
+  function chooseOpponentActionRookie(board, color) {
+    // 新手：純隨機（對應 sim.py skill=1）
+    const actions = legalActions(board, color);
+    if (!actions.length) return null;
+    return pickRandom(actions);
+  }
+
+  function chooseOpponentActionCasual(board, color) {
+    // 一般：能吃就吃（不挑大小），否則翻，最後移動（對應 sim.py skill=2）
+    const actions = legalActions(board, color);
+    if (!actions.length) return null;
+    const captures = actions.filter(a => a.type === "capture");
+    const flips = actions.filter(a => a.type === "flip");
+    const moves = actions.filter(a => a.type === "move");
+    if (captures.length) return pickRandom(captures);
+    if (flips.length) return pickRandom(flips);
+    return pickRandom(moves);
+  }
+
+  function chooseOpponentActionAdept(board, color) {
+    // 熟手：吃最大子；移動時避開會被反吃的格子（對應 sim.py skill=4）
+    const actions = legalActions(board, color);
+    if (!actions.length) return null;
+    const captures = actions.filter(a => a.type === "capture");
+    const flips = actions.filter(a => a.type === "flip");
+    const moves = actions.filter(a => a.type === "move");
+    const opp = opponentOf(color);
+    if (captures.length) {
+      return captures.reduce((best, a) =>
+        RANK[board[a.dst].kind] > RANK[board[best.dst].kind] ? a : best);
+    }
+    if (flips.length) return pickRandom(flips);
+    const safe = moves.filter(a => {
+      const b2 = applyCopy(board, a);
+      return !isThreatened(b2, a.dst, opp);
+    });
+    const pool = safe.length ? safe : moves;
+    return pickRandom(pool);
+  }
+
+  // ---------- Phase 1 v1: alpha-beta + 期望值 flip + 便宜 eval（對應「挑戰」難度）----------
+
+  const V1_DEPTH = 4;
+  const W_MATERIAL_V1 = 1.0;
+  const W_HIDDEN_BIAS_V1 = 0.5;
+
+  const FULL_POOL_COUNTS = { general: 1, advisor: 2, elephant: 2, chariot: 2, horse: 2, cannon: 2, soldier: 5 };
+
+  function _materialAndHiddenBias(board, color) {
+    let material = 0;
+    let poolMy = 0, poolOpp = 0, poolCount = 0;
+    const seen = {};  // key = "color|kind" -> count
+    for (const cell of board) {
+      if (!cell) continue;
+      if (cell.revealed) {
+        const v = RANK[cell.kind];
+        material += cell.color === color ? v : -v;
+        const key = cell.color + "|" + cell.kind;
+        seen[key] = (seen[key] || 0) + 1;
+      }
+    }
+    for (const col of ["red", "black"]) {
+      for (const kind of KINDS_ORDER) {
+        const total = FULL_POOL_COUNTS[kind];
+        const rem = total - (seen[col + "|" + kind] || 0);
+        if (rem > 0) {
+          const v = RANK[kind];
+          if (col === color) poolMy += v * rem;
+          else poolOpp += v * rem;
+          poolCount += rem;
+        }
+      }
+    }
+    const hiddenBias = poolCount ? (poolMy - poolOpp) / poolCount : 0;
+    return { material, hiddenBias };
+  }
+
+  function evaluateV1(board, color) {
+    const { material, hiddenBias } = _materialAndHiddenBias(board, color);
+    return W_MATERIAL_V1 * material + W_HIDDEN_BIAS_V1 * hiddenBias;
+  }
+
+  function orderNonFlipActions(board, actions) {
+    // captures by rank desc, moves last —— alpha-beta cutoff 靠這個發威
+    return actions.slice().sort((a, b) => {
+      const ka = a.type === "capture" ? [0, -RANK[board[a.dst].kind]] : [1, 0];
+      const kb = b.type === "capture" ? [0, -RANK[board[b.dst].kind]] : [1, 0];
+      return ka[0] - kb[0] || ka[1] - kb[1];
+    });
+  }
+
+  function alphabetaV1(board, color, depth, alpha, beta) {
+    const nonFlip = legalActions(board, color).filter(a => a.type !== "flip");
+    if (depth === 0 || !nonFlip.length) return evaluateV1(board, color);
+    const ordered = orderNonFlipActions(board, nonFlip);
+    let best = -Infinity;
+    const opp = opponentOf(color);
+    for (const a of ordered) {
+      const v = -alphabetaV1(applyCopy(board, a), opp, depth - 1, -beta, -alpha);
+      if (v > best) best = v;
+      if (best > alpha) alpha = best;
+      if (alpha >= beta) break;
+    }
+    return best;
+  }
+
+  function expectedFlipScoreV1(board, position, myColor, depth) {
+    // 對「翻在 position」marginalize 當前暗棋池
+    const seen = {};
+    for (const cell of board) {
+      if (cell && cell.revealed) {
+        const key = cell.color + "|" + cell.kind;
+        seen[key] = (seen[key] || 0) + 1;
+      }
+    }
+    const opp = opponentOf(myColor);
+    let expVal = 0;
+    let totalPool = 0;
+    const outcomes = [];
+    for (const col of ["red", "black"]) {
+      for (const kind of KINDS_ORDER) {
+        const rem = FULL_POOL_COUNTS[kind] - (seen[col + "|" + kind] || 0);
+        if (rem > 0) {
+          outcomes.push({ col, kind, rem });
+          totalPool += rem;
+        }
+      }
+    }
+    if (totalPool === 0) return -Infinity;
+    for (const { col, kind, rem } of outcomes) {
+      const b2 = board.slice();
+      b2[position] = { color: col, kind, revealed: true };
+      const sub = -alphabetaV1(b2, opp, depth - 1, -Infinity, Infinity);
+      expVal += (rem / totalPool) * sub;
+    }
+    return expVal;
+  }
+
+  function chooseOpponentActionChallenger(board, color) {
+    const actions = legalActions(board, color);
+    if (!actions.length) return null;
+    const opp = opponentOf(color);
+    const nonFlip = actions.filter(a => a.type !== "flip");
+    const flips = actions.filter(a => a.type === "flip");
+
+    let bestAction = null;
+    let bestScore = -Infinity;
+
+    if (nonFlip.length) {
+      const ordered = orderNonFlipActions(board, nonFlip);
+      let alpha = -Infinity;
+      for (const a of ordered) {
+        const v = -alphabetaV1(applyCopy(board, a), opp, V1_DEPTH - 1, -Infinity, -alpha);
+        if (v > bestScore) { bestScore = v; bestAction = a; }
+        if (v > alpha) alpha = v;
+      }
+    }
+
+    // flip 節點單獨估——避免混進 alpha-beta 樹（14 outcome 分支不共 bound）
+    const flipDepth = Math.max(1, V1_DEPTH - 1);
+    for (const a of flips) {
+      const score = expectedFlipScoreV1(board, a.src, color, flipDepth);
+      if (score > bestScore) { bestScore = score; bestAction = a; }
+    }
+
+    return bestAction || actions[0];
+  }
+
+  // ---------- Phase 2 v2: belief-aware NPC（對應「精英」難度）----------
+
+  const V2_DEPTH = 3; // 深度加 1 級太貴（每手 400ms+），保 3 就好
+  const W_MATERIAL_V2 = 1.0;
+  const W_HIDDEN_BIAS_V2 = 0.5;
+  const W_BELIEF_THREAT_V2 = 0.20; // HL loop iter1 校正結果（見 darkchess_npc/VERSION_LOG.md）
+  const W_BELIEF_OPPORTUNITY_V2 = 0.15; // iter2 加：對稱項
+  const W_GENERAL_AT_RISK_V2 = 3.0; // iter2 加：保護將
+
+  function _poolDistJS(board) {
+    const seen = {};
+    for (const cell of board) {
+      if (cell && cell.revealed) {
+        const k = cell.color + "|" + cell.kind;
+        seen[k] = (seen[k] || 0) + 1;
+      }
+    }
+    const dist = {};
+    let total = 0;
+    for (const col of ["red", "black"]) {
+      for (const kind of KINDS_ORDER) {
+        const rem = FULL_POOL_COUNTS[kind] - (seen[col + "|" + kind] || 0);
+        if (rem > 0) {
+          dist[col + "|" + kind] = rem;
+          total += rem;
+        }
+      }
+    }
+    for (const k of Object.keys(dist)) dist[k] /= total;
+    return { dist, total };
+  }
+
+  function _beliefThreatForSide(board, sideColor, dist) {
+    const opp = opponentOf(sideColor);
+    // 預算 my_kind → Σ P(opp, k') if can_capture(k', my_kind)
+    const oppCapProb = {};
+    for (const myKind of KINDS_ORDER) {
+      let s = 0;
+      for (const key of Object.keys(dist)) {
+        const [c, k] = key.split("|");
+        if (c === opp && canCapture(k, myKind)) s += dist[key];
+      }
+      oppCapProb[myKind] = s;
+    }
+    let total = 0;
+    for (let i = 0; i < board.length; i++) {
+      const cell = board[i];
+      if (!cell || !cell.revealed || cell.color !== sideColor) continue;
+      const myKind = cell.kind;
+      for (const j of neighbors(i)) {
+        const n = board[j];
+        if (n !== null && !n.revealed) {
+          total += oppCapProb[myKind] * RANK[myKind];
+        }
+      }
+    }
+    return total;
+  }
+
+  function _beliefOpportunityForSide(board, sideColor, dist) {
+    // 對稱於 threat：我方明子鄰接暗棋，若翻出可被我吃的敵子，期望收益
+    const opp = opponentOf(sideColor);
+    const myCanCaptureVal = {};
+    for (const myKind of KINDS_ORDER) {
+      let s = 0;
+      for (const key of Object.keys(dist)) {
+        const [c, k] = key.split("|");
+        if (c === opp && canCapture(myKind, k)) s += dist[key] * RANK[k];
+      }
+      myCanCaptureVal[myKind] = s;
+    }
+    let total = 0;
+    for (let i = 0; i < board.length; i++) {
+      const cell = board[i];
+      if (!cell || !cell.revealed || cell.color !== sideColor) continue;
+      const myKind = cell.kind;
+      for (const j of neighbors(i)) {
+        const n = board[j];
+        if (n !== null && !n.revealed) total += myCanCaptureVal[myKind];
+      }
+    }
+    return total;
+  }
+
+  function _generalAtRisk(board, sideColor, dist) {
+    // 將是否受威脅：明子威脅（含炮的隔子）+ 暗子期望威脅（P(opp soldier) > 0.15）
+    const opp = opponentOf(sideColor);
+    let generalPos = -1;
+    for (let i = 0; i < board.length; i++) {
+      const c = board[i];
+      if (c && c.revealed && c.color === sideColor && c.kind === "general") { generalPos = i; break; }
+    }
+    if (generalPos < 0) return 0;
+    for (const j of neighbors(generalPos)) {
+      const n = board[j];
+      if (n && n.revealed && n.color === opp && canCapture(n.kind, "general")) return 1;
+    }
+    for (const [dr, dc] of DIRECTIONS) {
+      const line = lineCells(generalPos, dr, dc);
+      let screens = 0;
+      for (const j of line) {
+        if (board[j] === null) continue;
+        screens++;
+        if (screens === 2) {
+          const n = board[j];
+          if (n && n.revealed && n.color === opp && n.kind === "cannon") return 1;
+          break;
+        }
+      }
+    }
+    for (const j of neighbors(generalPos)) {
+      const n = board[j];
+      if (n !== null && !n.revealed) {
+        const pSoldier = dist[opp + "|soldier"] || 0;
+        if (pSoldier > 0.15) return 1;
+      }
+    }
+    return 0;
+  }
+
+  function evaluateV2(board, color) {
+    const { material, hiddenBias } = _materialAndHiddenBias(board, color);
+    const { dist, total } = _poolDistJS(board);
+    let threatDiff = 0, oppDiff = 0, garDiff = 0;
+    if (total > 0) {
+      const myThreat = _beliefThreatForSide(board, color, dist);
+      const oppThreat = _beliefThreatForSide(board, opponentOf(color), dist);
+      threatDiff = myThreat - oppThreat;
+      const myOpp = _beliefOpportunityForSide(board, color, dist);
+      const oppOpp = _beliefOpportunityForSide(board, opponentOf(color), dist);
+      oppDiff = myOpp - oppOpp;
+      const myGar = _generalAtRisk(board, color, dist);
+      const oppGar = _generalAtRisk(board, opponentOf(color), dist);
+      garDiff = myGar - oppGar;
+    }
+    return (W_MATERIAL_V2 * material
+            + W_HIDDEN_BIAS_V2 * hiddenBias
+            - W_BELIEF_THREAT_V2 * threatDiff
+            + W_BELIEF_OPPORTUNITY_V2 * oppDiff
+            - W_GENERAL_AT_RISK_V2 * garDiff);
+  }
+
+  function alphabetaV2(board, color, depth, alpha, beta) {
+    const nonFlip = legalActions(board, color).filter(a => a.type !== "flip");
+    if (depth === 0 || !nonFlip.length) return evaluateV2(board, color);
+    const ordered = orderNonFlipActions(board, nonFlip);
+    let best = -Infinity;
+    const opp = opponentOf(color);
+    for (const a of ordered) {
+      const v = -alphabetaV2(applyCopy(board, a), opp, depth - 1, -beta, -alpha);
+      if (v > best) best = v;
+      if (best > alpha) alpha = best;
+      if (alpha >= beta) break;
+    }
+    return best;
+  }
+
+  function expectedFlipScoreV2(board, position, myColor, depth) {
+    const { dist, total } = _poolDistJS(board);
+    if (total === 0) return -Infinity;
+    const opp = opponentOf(myColor);
+    let expVal = 0;
+    for (const key of Object.keys(dist)) {
+      const [col, kind] = key.split("|");
+      const p = dist[key];
+      const b2 = board.slice();
+      b2[position] = { color: col, kind, revealed: true };
+      const sub = -alphabetaV2(b2, opp, depth - 1, -Infinity, Infinity);
+      expVal += p * sub;
+    }
+    return expVal;
+  }
+
+  function chooseOpponentActionElite(board, color) {
+    const actions = legalActions(board, color);
+    if (!actions.length) return null;
+    const opp = opponentOf(color);
+    const nonFlip = actions.filter(a => a.type !== "flip");
+    const flips = actions.filter(a => a.type === "flip");
+    let bestAction = null;
+    let bestScore = -Infinity;
+    if (nonFlip.length) {
+      const ordered = orderNonFlipActions(board, nonFlip);
+      let alpha = -Infinity;
+      for (const a of ordered) {
+        const v = -alphabetaV2(applyCopy(board, a), opp, V2_DEPTH - 1, -Infinity, -alpha);
+        if (v > bestScore) { bestScore = v; bestAction = a; }
+        if (v > alpha) alpha = v;
+      }
+    }
+    const flipDepth = Math.max(1, V2_DEPTH - 1);
+    for (const a of flips) {
+      const score = expectedFlipScoreV2(board, a.src, color, flipDepth);
+      if (score > bestScore) { bestScore = score; bestAction = a; }
+    }
+    return bestAction || actions[0];
+  }
+
+  // ---------- Dispatcher：依 S.difficulty 選對應 policy ----------
+
+  const POLICIES = {
+    rookie: chooseOpponentActionRookie,
+    casual: chooseOpponentActionCasual,
+    adept: chooseOpponentActionAdept,
+    master: chooseOpponentActionMaster,       // 現況 baseline
+    challenger: chooseOpponentActionChallenger, // Phase 1 v1
+    elite: chooseOpponentActionElite,         // Phase 2 v2 belief-aware
+  };
+
+  const DIFFICULTY_LABELS = {
+    rookie: "新手（純隨機）",
+    casual: "一般（能吃就吃）",
+    adept: "熟手（避反吃）",
+    master: "大師（3 步搜索）",
+    challenger: "挑戰（alpha-beta+期望值）",
+    elite: "精英（belief-aware）",
+  };
+
+  function chooseOpponentAction(board, color) {
+    const policy = POLICIES[S.difficulty] || chooseOpponentActionMaster;
+    return policy(board, color);
+  }
+
+  function newBoard() {
+    const pieces = [];
+    for (const color of ["red", "black"]) {
+      for (const kind of KINDS_ORDER) {
+        for (let n = 0; n < COUNTS[kind]; n++) pieces.push({ color, kind, revealed: false });
+      }
+    }
+    for (let i = pieces.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pieces[i], pieces[j]] = [pieces[j], pieces[i]];
+    }
+    return pieces;
+  }
+
+  // ---------- economics (mirrors DEFAULT_PARAMS in darkchess_rtp_sim.py) ----------
+
+  const PARAMS = {
+    startingWallet: 500,
+    newGameCost: 20,
+    flipCost: 2,
+    moveCost: 1,
+    captureReward: { soldier: 4, cannon: 5, horse: 9, chariot: 12, elephant: 16, advisor: 20, general: 29 },
+    winBonus: 30,
+    losePenalty: 30,
+    drawBonus: 50,
+    drawLimit: 60,
+    flipTimeoutSeconds: 30,
+    moveTimeoutSeconds: 60,
+  };
+
+  // ---------- game state ----------
+
+  const S = {
+    board: [],
+    turn: "red",
+    playerColor: null, // 未定：第一次翻棋翻到什麼顏色，玩家就是那個陣營
+    selected: null,
+    noProgress: 0,
+    gameActive: false,
+    wallet: PARAMS.startingWallet,
+    sessionWagered: 0,
+    sessionPayout: 0,
+    gameWagered: 0,
+    gamePayout: 0,
+    gamesPlayed: 0,
+    log: [],
+    clockPhase: "flip",     // 'flip' | 'move'
+    clockRemaining: PARAMS.flipTimeoutSeconds,
+    clockInterval: null,
+    capturedByPlayer: [], // 玩家吃掉的敵子 kind 清單
+    capturedByOpp: [],    // 對手吃掉的我方 kind 清單
+    difficulty: "master", // rookie/casual/adept/master/challenger；開新局時鎖定
+  };
+
+  // ---------- DOM refs ----------
+
+  const boardEl = document.getElementById("board");
+  const turnTitleEl = document.getElementById("turnTitle");
+  const actionChipEl = document.getElementById("actionChip");
+  let tileEls = []; // 32 顆棋子的持久 DOM 節點，initBoard() 建立一次，render() 只更新內容
+  const walletEl = document.getElementById("walletValue");
+  const sideBadgeEl = document.getElementById("sideBadge");
+  const statusEl = document.getElementById("statusLine");
+  const noMoveHintEl = document.getElementById("noMoveHint");
+  const onboardingTipEl = document.getElementById("onboardingTip");
+  const newGameBtn = document.getElementById("newGameBtn");
+  const gameWageredEl = document.getElementById("gameWagered");
+  const gamePayoutEl = document.getElementById("gamePayout");
+  const rtpEl = document.getElementById("rtpValue");
+  const gamesPlayedEl = document.getElementById("gamesPlayed");
+  const logListEl = document.getElementById("logList");
+  const clockRow = document.getElementById("clockRow");
+  const clockRing = document.getElementById("clockRing");
+  const clockText = document.getElementById("clockText");
+  const clockLabel = document.getElementById("clockLabel");
+  const overlay = document.getElementById("overlay");
+  const modalTitle = document.getElementById("modalTitle");
+  const modalBody = document.getElementById("modalBody");
+  const modalEndBtn = document.getElementById("modalEndBtn");
+  const modalContinueBtn = document.getElementById("modalContinueBtn");
+  const oddsToggle = document.getElementById("oddsToggle");
+  const oddsTable = document.getElementById("oddsTable");
+  const resignBtn = document.getElementById("resignBtn");
+  const drawMeter = document.getElementById("drawMeter");
+  const drawCountEl = document.getElementById("drawCount");
+  const drawLimitEl = document.getElementById("drawLimit");
+  const drawFillEl = document.getElementById("drawFill");
+  const difficultySelect = document.getElementById("difficultySelect");
+  const capturedCard = document.getElementById("capturedCard");
+  const capturedByPlayerListEl = document.getElementById("capturedByPlayerList");
+  const capturedByOppListEl = document.getElementById("capturedByOppList");
+
+  // ---------- helpers ----------
+
+  function fmt(n) { return (n >= 0 ? "+" : "") + n; }
+  function anyHidden() { return S.board.some(c => c && !c.revealed); }
+
+  // 陣營未定前（整局第一手翻棋之前），永遠是玩家的回合——翻開的顏色決定玩家陣營之後才開始比對 S.turn
+  function isPlayerTurn() {
+    return S.playerColor === null ? true : S.turn === S.playerColor;
+  }
+
+  function addLog(text, delta) {
+    S.log.push({ text, delta });
+    if (S.log.length > 60) S.log.shift();
+    renderLog();
+  }
+
+  function renderCapturedList(kinds, color) {
+    if (!kinds.length || !color) return '<em>—</em>';
+    // 依 RANK 由大到小排序，戰績最凸顯
+    const sorted = kinds.slice().sort((a, b) => RANK[b] - RANK[a]);
+    const cls = color === "red" ? "r" : "b";
+    return sorted.map(k => `<span class="${cls}">${GLYPH[color][k]}</span>`).join("");
+  }
+
+  function renderLog() {
+    logListEl.innerHTML = S.log.map(e => {
+      const cls = e.delta > 0 ? "pos" : e.delta < 0 ? "neg" : "";
+      const deltaTxt = e.delta ? `<b>${fmt(e.delta)}</b>` : "";
+      return `<div class="${cls}"><span>${e.text}</span>${deltaTxt}</div>`;
+    }).join("");
+  }
+
+  function buildOddsTable() {
+    const rows = [
+      ["開新局", -PARAMS.newGameCost],
+      ["翻棋", -PARAMS.flipCost],
+      ["移動（不吃不翻）", -PARAMS.moveCost],
+      ["吃兵/卒", PARAMS.captureReward.soldier],
+      ["吃炮/包", PARAMS.captureReward.cannon],
+      ["吃傌/馬", PARAMS.captureReward.horse],
+      ["吃俥/車", PARAMS.captureReward.chariot],
+      ["吃相/象", PARAMS.captureReward.elephant],
+      ["吃仕/士", PARAMS.captureReward.advisor],
+      ["吃帥/將", PARAMS.captureReward.general],
+      ["贏棋", PARAMS.winBonus],
+      ["輸棋", -PARAMS.losePenalty],
+      ["和局", PARAMS.drawBonus],
+    ];
+    oddsTable.innerHTML = rows.map(([label, v]) =>
+      `<tr class="${v > 0 ? 'win' : ''}"><td>${label}</td><td>${v === 0 ? '免費' : fmt(v)}</td></tr>`
+    ).join("");
+  }
+
+  // ---------- rendering ----------
+
+  function render() {
+    walletEl.textContent = S.wallet;
+    gameWageredEl.textContent = S.gameActive || S.gameWagered ? S.gameWagered : "—";
+    gamePayoutEl.textContent = S.gameActive || S.gamePayout ? S.gamePayout : "—";
+    rtpEl.textContent = S.sessionWagered > 0 ? ((S.sessionPayout / S.sessionWagered) * 100).toFixed(1) + "%" : "—";
+    gamesPlayedEl.textContent = S.gamesPlayed;
+    newGameBtn.disabled = S.gameActive || S.wallet < PARAMS.newGameCost;
+    newGameBtn.textContent = S.wallet < PARAMS.newGameCost && !S.gameActive
+      ? "籌碼不足"
+      : `開新局（−${PARAMS.newGameCost}）`;
+
+    resignBtn.disabled = !S.gameActive;
+    difficultySelect.disabled = S.gameActive;  // 對局中鎖定難度
+
+    // 和局進度條：陣營決定後開始顯示
+    if (S.gameActive && S.playerColor !== null) {
+      drawMeter.style.display = "block";
+      drawCountEl.textContent = S.noProgress;
+      drawLimitEl.textContent = PARAMS.drawLimit;
+      const pct = Math.min(100, (S.noProgress / PARAMS.drawLimit) * 100);
+      drawFillEl.style.width = pct + "%";
+      drawMeter.classList.toggle("warn", S.noProgress >= PARAMS.drawLimit * 0.75);
+    } else {
+      drawMeter.style.display = "none";
+    }
+
+    // 被吃棋列：吃過任何一顆才出現
+    if (S.capturedByPlayer.length || S.capturedByOpp.length) {
+      capturedCard.style.display = "block";
+      capturedByPlayerListEl.innerHTML = renderCapturedList(S.capturedByPlayer, opponentOf(S.playerColor));
+      capturedByOppListEl.innerHTML = renderCapturedList(S.capturedByOpp, S.playerColor);
+    } else {
+      capturedCard.style.display = "none";
+    }
+
+    const undecided = S.gameActive && S.playerColor === null;
+    sideBadgeEl.className = "side-badge" + (S.playerColor ? " " + S.playerColor : undecided ? " undecided" : "");
+    sideBadgeEl.textContent = S.playerColor === "red" ? "紅方" : S.playerColor === "black" ? "黑方" : undecided ? "翻一顆決定陣營 ↓" : "尚未決定";
+    onboardingTipEl.style.display = undecided ? "block" : "none";
+
+    const noEmptyCellYet = S.gameActive && S.board.length > 0 && !S.board.some(c => c === null);
+    noMoveHintEl.style.display = noEmptyCellYet ? "block" : "none";
+
+    const legalForSelected = S.selected !== null ? legalActions(S.board, S.turn).filter(a => a.src === S.selected) : [];
+    const targetSet = new Set(legalForSelected.map(a => a.dst));
+    const canAct = S.gameActive && isPlayerTurn();
+
+    const availableActions = canAct ? legalActions(S.board, S.turn) : [];
+    const selectableSources = new Set(availableActions.filter(a => a.type === "move" || a.type === "capture").map(a => a.src));
+    const targetActionByDst = new Map(legalForSelected.map(a => [a.dst, a]));
+
+    let turnTitle = "\u6e96\u5099\u5165\u5ea7";
+    let actionText = "\u6309\u958b\u65b0\u5c40\u958b\u59cb";
+    if (!S.gameActive) {
+      turnTitle = "\u7b49\u5f85\u958b\u5c40";
+    } else if (!canAct) {
+      turnTitle = "\u96fb\u8166\u68cb\u58eb\u601d\u8003\u4e2d";
+      actionText = "\u8acb\u7a0d\u5019";
+    } else if (S.selected !== null) {
+      turnTitle = "\u9078\u64c7\u76ee\u7684\u5730";
+      actionText = "\u91d1\u8272\u53ef\u8d70\u30fb\u7d05\u8272\u53ef\u5403";
+    } else if (undecided) {
+      turnTitle = "\u6c7a\u5b9a\u9663\u71df"; // \u6c7a\u5b9a\u9663\u71df
+      actionText = "\u7ffb\u4e00\u9846\u770b\u770b\u4f60\u662f\u8ab0"; // \u7ffb\u4e00\u9846\u770b\u770b\u4f60\u662f\u8ab0
+    } else if (anyHidden()) {
+      turnTitle = "\u8f2a\u5230\u4f60\u7ffb\u68cb";
+      actionText = "\u9ede\u4efb\u4e00\u679a\u84cb\u724c";
+    } else {
+      turnTitle = "\u8f2a\u5230\u4f60\u8d70\u68cb";
+      actionText = "\u9078\u7da0\u8272\u68cb\u5b50";
+    }
+    turnTitleEl.textContent = turnTitle;
+    actionChipEl.textContent = actionText;
+    actionChipEl.classList.toggle("waiting", !S.gameActive || !canAct);
+
+    for (let i = 0; i < 32; i++) {
+      const cell = S.board[i];
+      const tile = tileEls[i];
+      const front = tile.querySelector(".face.front");
+
+      let cls = "tile";
+      if (!cell) cls += " empty";
+      if (cell && cell.revealed) cls += " revealed";
+      if (canAct) cls += " own-turn";
+      if (S.selected === i) cls += " selected";
+      if (canAct && cell && !cell.revealed) cls += " flippable";
+      if (selectableSources.has(i)) cls += " selectable";
+      if (targetSet.has(i)) cls += " target";
+      if (targetActionByDst.get(i)?.type === "capture") cls += " capture-target";
+      tile.className = cls;
+      if (cell) {
+        tile.setAttribute("aria-label", cell.revealed ? `${cell.color === "red" ? "紅方" : "黑方"} ${GLYPH[cell.color][cell.kind]}` : "暗棋（未翻開）");
+      } else {
+        tile.removeAttribute("aria-label");
+      }
+
+      if (cell && cell.revealed) {
+        front.className = "face front " + (cell.color === "red" ? "red" : "black");
+        front.textContent = GLYPH[cell.color][cell.kind];
+      } else {
+        front.className = "face front";
+        front.textContent = "";
+      }
+    }
+  }
+
+  // 棋盤 32 格只在頁面載入時建立一次（含事件監聽），render() 之後只更新內容，
+  // 不再整盤摧毀重建——原本每次點擊都整盤重繪，在效能較弱的機器上容易卡頓，
+  // 而且全新建立的元素本來就不會播放 CSS 轉場動畫，翻棋動畫等於沒作用
+  function initBoard() {
+    tileEls = [];
+    boardEl.innerHTML = "";
+    for (let i = 0; i < 32; i++) {
+      const tile = document.createElement("div");
+      tile.className = "tile empty";
+      tile.dataset.i = i;
+      tile.setAttribute("role", "button");
+      tile.tabIndex = 0;
+
+      const coin = document.createElement("div");
+      coin.className = "coin";
+      const back = document.createElement("div");
+      back.className = "face back";
+      const front = document.createElement("div");
+      front.className = "face front";
+
+      coin.appendChild(back);
+      coin.appendChild(front);
+      tile.appendChild(coin);
+      tile.addEventListener("click", () => onTileClick(i));
+      tile.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onTileClick(i); }
+      });
+      boardEl.appendChild(tile);
+      tileEls.push(tile);
+    }
+  }
+
+  // ---------- clock ----------
+
+  function stopClock() {
+    if (S.clockInterval) { clearInterval(S.clockInterval); S.clockInterval = null; }
+    clockRow.style.visibility = "hidden";
+  }
+
+  function updateClockUI() {
+    const total = S.clockPhase === "flip" ? PARAMS.flipTimeoutSeconds : PARAMS.moveTimeoutSeconds;
+    const pct = Math.max(0, (S.clockRemaining / total) * 100);
+    clockRing.style.setProperty("--pct", pct.toFixed(0));
+    clockText.textContent = S.clockRemaining;
+    clockLabel.innerHTML = S.clockPhase === "flip"
+      ? "暗棋未翻完，<b>翻棋</b>倒數"
+      : "暗棋已翻完，<b>動作</b>倒數";
+  }
+
+  function startClockForPlayerTurn() {
+    if (S.clockInterval) clearInterval(S.clockInterval);
+    clockRow.style.visibility = "visible";
+    updateClockUI();
+    S.clockInterval = setInterval(() => {
+      S.clockRemaining -= 1;
+      if (S.clockRemaining <= 0) {
+        S.clockRemaining = 0;
+        updateClockUI();
+        clearInterval(S.clockInterval);
+        S.clockInterval = null;
+        showContinuePrompt();
+        return;
+      }
+      updateClockUI();
+    }, 1000);
+  }
+
+  function resetClockOnProgress(kindOfAction) {
+    if (S.clockPhase === "flip") {
+      if (kindOfAction === "flip") S.clockRemaining = PARAMS.flipTimeoutSeconds;
+      // 吃子 / 移動 在翻棋階段不重置倒數
+    } else {
+      S.clockRemaining = PARAMS.moveTimeoutSeconds; // 翻完後任何動作都重置
+    }
+  }
+
+  // ---------- modal ----------
+
+  function showContinuePrompt() {
+    modalTitle.textContent = "還要繼續嗎？";
+    modalBody.textContent = S.clockPhase === "flip"
+      ? "翻棋倒數已到，如果還在，按「繼續」再玩一段時間。"
+      : "動作倒數已到，如果還在，按「繼續」再玩一段時間。";
+    overlay.classList.add("show");
+  }
+  function hideOverlay() { overlay.classList.remove("show"); }
+
+  modalContinueBtn.addEventListener("click", () => {
+    hideOverlay();
+    S.clockRemaining = S.clockPhase === "flip" ? PARAMS.flipTimeoutSeconds : PARAMS.moveTimeoutSeconds;
+    startClockForPlayerTurn();
+  });
+
+  modalEndBtn.addEventListener("click", () => {
+    hideOverlay();
+    S.gameActive = false;
+    S.selected = null;
+    stopClock();
+    addLog("玩家選擇結束本局（已花費不退還）");
+    statusEl.textContent = "本局已結束，按「開新局」再玩一局";
+    S.gamesPlayed += 1;
+    render();
+  });
+
+  // ---------- game flow ----------
+
+  function startNewGame() {
+    if (S.wallet < PARAMS.newGameCost) return;
+    S.wallet -= PARAMS.newGameCost;
+    S.sessionWagered += PARAMS.newGameCost;
+    S.gameWagered = PARAMS.newGameCost;
+    S.gamePayout = 0;
+    S.board = newBoard();
+    S.turn = "red"; // 起始佔位值，實際陣營由玩家第一次翻棋的結果決定（見 doPlayerFlip）
+    S.playerColor = null;
+    S.selected = null;
+    S.noProgress = 0;
+    S.gameActive = true;
+    S.log = [];
+    S.capturedByPlayer = [];
+    S.capturedByOpp = [];
+    S.clockPhase = "flip";
+    S.clockRemaining = PARAMS.flipTimeoutSeconds;
+    addLog("新局開始", -PARAMS.newGameCost);
+    statusEl.textContent = turnStatusText();
+    render();
+    tileEls[0].focus(); // 新局自動把鍵盤焦點放上棋盤，從頭到尾都能純鍵盤玩
+    proceedTurn();
+  }
+
+  function proceedTurn() {
+    if (!S.gameActive) return;
+    const acts = legalActions(S.board, S.turn);
+    if (acts.length === 0) {
+      endGame(opponentOf(S.turn));
+      return;
+    }
+    if (isPlayerTurn()) {
+      const hiddenNow = anyHidden();
+      const wasPhase = S.clockPhase;
+      S.clockPhase = hiddenNow ? "flip" : "move";
+      if (wasPhase !== S.clockPhase) S.clockRemaining = hiddenNow ? PARAMS.flipTimeoutSeconds : PARAMS.moveTimeoutSeconds;
+      startClockForPlayerTurn();
+      statusEl.textContent = turnStatusText();
+      render();
+    } else {
+      stopClock();
+      statusEl.textContent = "對手思考中…";
+      render();
+      setTimeout(runOpponentTurn, 550);
+    }
+  }
+
+  function runOpponentTurn() {
+    if (!S.gameActive) return;
+    const action = chooseOpponentAction(S.board, opponentOf(S.playerColor));
+    const result = applyAction(S.board, action);
+    const progressed = result.type === "flip" || result.type === "capture";
+    S.noProgress = progressed ? 0 : S.noProgress + 1;
+    if (result.type === "capture") {
+      S.capturedByOpp.push(result.capturedKind);
+      addLog(`對手吃掉你的「${GLYPH[S.playerColor][result.capturedKind]}」`);
+    }
+    if (S.noProgress >= PARAMS.drawLimit) { settleDraw(); return; }
+    S.turn = opponentOf(S.turn);
+    proceedTurn();
+  }
+
+  function turnStatusText() {
+    if (S.playerColor === null) return "🎲 翻一顆暗棋開局——翻到什麼顏色，你就是那方";
+    return anyHidden() ? "輪到你：翻棋、移動或吃子" : "輪到你：暗棋已翻完，移動或吃子";
+  }
+
+  function selectPiece(i) {
+    S.selected = i;
+    const hasAction = legalActions(S.board, S.turn).some(a => a.src === i);
+    statusEl.textContent = hasAction
+      ? "已選取：點高亮格子，或按方向鍵移動／吃子（再點一次可取消選取）"
+      : "這顆子目前四面被卡住，沒有空格可走、也沒有能吃的子——換一顆或先翻棋";
+    render();
+  }
+
+  // 全鍵盤操作：方向鍵移動棋盤游標（瀏覽器原生 focus），Enter/Space 在游標所在格
+  // 觸發跟滑鼠點擊完全相同的邏輯（見每顆棋子的 keydown 監聽），滑鼠點擊也繼續可用、互不衝突
+  const ARROW_DIRECTIONS = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      if (S.selected !== null) {
+        S.selected = null;
+        statusEl.textContent = turnStatusText();
+        render();
+      }
+      return;
+    }
+    if (!(e.key in ARROW_DIRECTIONS)) return;
+    const activeIdx = tileEls.indexOf(document.activeElement);
+    if (activeIdx === -1) return; // 焦點不在棋盤格上，方向鍵不處理（留給頁面其他用途）
+    e.preventDefault();
+    const [dr, dc] = ARROW_DIRECTIONS[e.key];
+    const r0 = Math.floor(activeIdx / COLS), c0 = activeIdx % COLS;
+    const r1 = r0 + dr, c1 = c0 + dc;
+    if (r1 < 0 || r1 >= ROWS || c1 < 0 || c1 >= COLS) return; // 出界，游標不動
+    tileEls[idx(r1, c1)].focus();
+  });
+
+  // 點棋盤外的地方也視為取消選取（modal 內的按鈕/rail 上的操作不會誤觸）
+  document.addEventListener("click", (e) => {
+    if (S.selected === null) return;
+    if (e.target.closest('.tile')) return;
+    if (e.target.closest('.overlay')) return;
+    S.selected = null;
+    statusEl.textContent = turnStatusText();
+    render();
+  });
+
+  function trySelectPiece(i) {
+    const hasAction = legalActions(S.board, S.turn).some(a => a.src === i);
+    if (!hasAction) {
+      statusEl.textContent = anyHidden()
+        ? "這顆子四面都被暗棋擋住，還沒空間走——先翻其他暗棋開路"
+        : "這顆子四面被卡住，沒空格可走也沒能吃的子——換一顆試試";
+      return false;
+    }
+    selectPiece(i);
+    return true;
+  }
+
+  function onTileClick(i) {
+    if (!S.gameActive || !isPlayerTurn()) return;
+    const cell = S.board[i];
+
+    if (S.selected === null) {
+      if (cell && !cell.revealed) { doPlayerFlip(i); return; }
+      if (cell && cell.revealed && cell.color === S.playerColor) { trySelectPiece(i); }
+      return;
+    }
+
+    if (i === S.selected) { S.selected = null; statusEl.textContent = turnStatusText(); render(); return; }
+
+    const acts = legalActions(S.board, S.turn).filter(a => a.src === S.selected);
+    const match = acts.find(a => a.dst === i);
+    if (match) {
+      S.selected = null;
+      doPlayerMoveOrCapture(match);
+      return;
+    }
+    if (cell && !cell.revealed) { S.selected = null; doPlayerFlip(i); return; }
+    if (cell && cell.revealed && cell.color === S.playerColor) { S.selected = null; trySelectPiece(i); render(); return; }
+  }
+
+  function afterPlayerAction() {
+    S.turn = opponentOf(S.turn);
+    proceedTurn();
+  }
+
+  function doPlayerFlip(i) {
+    if (S.playerColor === null) {
+      S.playerColor = S.board[i].color; // 翻開結果決定玩家陣營（真人暗棋規則）
+      S.turn = S.playerColor; // 校正起始佔位值
+    }
+    S.wallet -= PARAMS.flipCost;
+    S.sessionWagered += PARAMS.flipCost;
+    S.gameWagered += PARAMS.flipCost;
+    applyAction(S.board, { type: "flip", src: i });
+    addLog("翻棋", -PARAMS.flipCost);
+    S.noProgress = 0;
+    resetClockOnProgress("flip");
+    afterPlayerAction();
+  }
+
+  function doPlayerMoveOrCapture(action) {
+    const result = applyAction(S.board, action);
+    const progressed = result.type === "capture";
+    const prospectiveNoProgress = progressed ? 0 : S.noProgress + 1;
+    const triggersDraw = prospectiveNoProgress >= PARAMS.drawLimit;
+
+    if (result.type === "capture") {
+      const reward = PARAMS.captureReward[result.capturedKind];
+      S.wallet += reward;
+      S.sessionPayout += reward;
+      S.gamePayout += reward;
+      S.capturedByPlayer.push(result.capturedKind);
+      addLog(`吃掉「${GLYPH[result.capturedColor][result.capturedKind]}」`, reward);
+      resetClockOnProgress("capture"); // 翻完後任何動作都重置；翻棋階段內部邏輯已在 resetClockOnProgress 處理
+    } else if (!triggersDraw) {
+      S.wallet -= PARAMS.moveCost;
+      S.sessionWagered += PARAMS.moveCost;
+      S.gameWagered += PARAMS.moveCost;
+      addLog("移動", -PARAMS.moveCost);
+      resetClockOnProgress("move");
+    } else {
+      addLog("這步剛好湊滿和局，不收移動費");
+    }
+
+    S.noProgress = prospectiveNoProgress;
+    if (triggersDraw) { settleDraw(); return; }
+
+    S.turn = opponentOf(S.turn);
+    proceedTurn();
+  }
+
+  function endGame(winner) {
+    S.gameActive = false;
+    stopClock();
+    S.gamesPlayed += 1;
+    if (winner === S.playerColor) {
+      S.wallet += PARAMS.winBonus;
+      S.sessionPayout += PARAMS.winBonus;
+      S.gamePayout += PARAMS.winBonus;
+      addLog("獲勝！", PARAMS.winBonus);
+      statusEl.textContent = "你贏了這局！按「開新局」再來一場";
+    } else {
+      S.wallet -= PARAMS.losePenalty;
+      S.sessionWagered += PARAMS.losePenalty;
+      S.gameWagered += PARAMS.losePenalty;
+      addLog("落敗", -PARAMS.losePenalty);
+      statusEl.textContent = "這局輸了，按「開新局」扳回一城";
+    }
+    S.selected = null;
+    render();
+  }
+
+  function settleDraw() {
+    S.gameActive = false;
+    stopClock();
+    S.gamesPlayed += 1;
+    S.wallet += PARAMS.drawBonus;
+    S.sessionPayout += PARAMS.drawBonus;
+    S.gamePayout += PARAMS.drawBonus;
+    addLog("和局", PARAMS.drawBonus);
+    statusEl.textContent = "本局和局，按「開新局」再玩一局";
+    S.selected = null;
+    render();
+  }
+
+  // ---------- wire up ----------
+
+  difficultySelect.addEventListener("change", () => {
+    // 對局中 select 已 disabled，不用擔心中途換人；純粹同步 state
+    S.difficulty = difficultySelect.value;
+  });
+
+  newGameBtn.addEventListener("click", startNewGame);
+  resignBtn.addEventListener("click", () => {
+    if (!S.gameActive) return;
+    // 認輸 = 直接讓對手獲勝，走 endGame(opp) 統一結算 losePenalty
+    addLog("你選擇認輸");
+    endGame(opponentOf(S.playerColor || S.turn));
+  });
+  oddsToggle.addEventListener("click", () => {
+    const showing = oddsTable.style.display !== "none";
+    oddsTable.style.display = showing ? "none" : "table";
+    oddsToggle.textContent = showing ? "顯示賠率表" : "隱藏賠率表";
+  });
+
+  initBoard();
+  buildOddsTable();
+  render();
+})();
+</script>

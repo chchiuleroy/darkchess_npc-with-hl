@@ -1,0 +1,27 @@
+完整 RTP grid: 4 玩家 × 6 NPC × N=30
+  skill=1 vs rookie        RTP=110.24%  w/l/d=0.07/0.10/0.83     0s
+  skill=1 vs casual        RTP= 36.17%  w/l/d=0.00/1.00/0.00     0s
+  skill=1 vs adept         RTP= 33.29%  w/l/d=0.00/1.00/0.00     0s
+  skill=1 vs master        RTP= 29.83%  w/l/d=0.00/1.00/0.00     3s
+  skill=1 vs challenger    RTP= 20.78%  w/l/d=0.00/1.00/0.00    23s
+  skill=1 vs elite         RTP= 18.78%  w/l/d=0.00/1.00/0.00    74s
+  skill=2 vs rookie        RTP=377.56%  w/l/d=0.97/0.00/0.03     0s
+  skill=2 vs casual        RTP=217.68%  w/l/d=0.57/0.30/0.13     0s
+  skill=2 vs adept         RTP=145.60%  w/l/d=0.17/0.57/0.27     0s
+  skill=2 vs master        RTP= 68.19%  w/l/d=0.00/0.87/0.13     4s
+  skill=2 vs challenger    RTP= 50.32%  w/l/d=0.00/0.97/0.03    21s
+  skill=2 vs elite         RTP= 48.92%  w/l/d=0.00/1.00/0.00    73s
+  skill=3 vs rookie        RTP=370.66%  w/l/d=1.00/0.00/0.00     0s
+  skill=3 vs casual        RTP=212.17%  w/l/d=0.63/0.30/0.07     0s
+  skill=3 vs adept         RTP=158.19%  w/l/d=0.27/0.43/0.30     0s
+  skill=3 vs master        RTP= 72.56%  w/l/d=0.00/0.87/0.13     3s
+  skill=3 vs challenger    RTP= 46.66%  w/l/d=0.00/1.00/0.00    21s
+  skill=3 vs elite         RTP= 53.03%  w/l/d=0.00/0.97/0.03    76s
+  skill=4 vs rookie        RTP=368.20%  w/l/d=1.00/0.00/0.00     0s
+  skill=4 vs casual        RTP=255.03%  w/l/d=0.70/0.03/0.27     0s
+  skill=4 vs adept         RTP=188.48%  w/l/d=0.23/0.07/0.70     0s
+  skill=4 vs master        RTP= 90.04%  w/l/d=0.00/0.60/0.40     5s
+  skill=4 vs challenger    RTP= 59.92%  w/l/d=0.00/0.77/0.23    24s
+  skill=4 vs elite         RTP= 63.43%  w/l/d=0.00/0.77/0.23    88s
+總計 417s
+→ C:\Users\roy\darkchess_npc\outputs_rtp_grid.md

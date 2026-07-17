@@ -1,0 +1,72 @@
+{
+  "_comment": "Hand-crafted 局面，Python 版 vs JS 版 policy 應該回傳同一個 action（純函數等價驗證，不 assert 特定「正確」動作）。board 32 格；null 表示空格；每格若非 null 則有 color/kind/revealed 三欄。",
+
+  "cases": [
+    {
+      "name": "opening_all_hidden",
+      "description": "全部暗棋（新局第一手）",
+      "color_to_move": "red",
+      "board_setup": "all_hidden_shuffled_seed42"
+    },
+    {
+      "name": "midgame_capture_opportunity",
+      "description": "我方紅車鄰接一顆黑士（明子）——該吃",
+      "color_to_move": "red",
+      "board": [
+        null, null, null, null,
+        null, {"color":"red","kind":"chariot","revealed":true}, {"color":"black","kind":"advisor","revealed":true}, null,
+        null, null, null, null,
+        {"color":"red","kind":"soldier","revealed":true}, null, null, {"color":"black","kind":"general","revealed":true},
+        null, null, null, null,
+        null, null, null, null,
+        null, null, null, null,
+        null, null, null, null
+      ]
+    },
+    {
+      "name": "general_at_risk",
+      "description": "我方紅帥鄰接一顆黑兵（唯一能吃將的敵子）——該閃",
+      "color_to_move": "red",
+      "board": [
+        null, null, null, null,
+        null, {"color":"red","kind":"general","revealed":true}, {"color":"black","kind":"soldier","revealed":true}, null,
+        null, null, null, null,
+        null, {"color":"red","kind":"chariot","revealed":true}, null, null,
+        null, null, null, null,
+        null, null, null, null,
+        null, null, null, null,
+        null, null, null, null
+      ]
+    },
+    {
+      "name": "cannon_screen_capture",
+      "description": "紅炮直線隔一子（暗棋）打到黑車——該炮吃",
+      "color_to_move": "red",
+      "board": [
+        {"color":"red","kind":"cannon","revealed":true}, null, null, null,
+        {"color":"red","kind":"horse","revealed":false}, null, null, null,
+        {"color":"black","kind":"chariot","revealed":true}, null, null, null,
+        null, null, null, null,
+        null, null, null, null,
+        null, null, null, null,
+        null, null, null, null,
+        null, null, null, null
+      ]
+    },
+    {
+      "name": "midgame_with_hidden_pool",
+      "description": "中盤：部分明子 + 部分暗棋，用來測 belief-aware term",
+      "color_to_move": "red",
+      "board": [
+        {"color":"red","kind":"advisor","revealed":true}, {"color":"black","kind":"chariot","revealed":true}, null, {"color":"red","kind":"horse","revealed":false},
+        null, {"color":"red","kind":"cannon","revealed":true}, {"color":"black","kind":"horse","revealed":true}, {"color":"black","kind":"soldier","revealed":false},
+        {"color":"red","kind":"soldier","revealed":false}, {"color":"black","kind":"elephant","revealed":true}, null, {"color":"red","kind":"chariot","revealed":true},
+        null, null, {"color":"black","kind":"advisor","revealed":true}, null,
+        {"color":"red","kind":"general","revealed":true}, null, {"color":"black","kind":"cannon","revealed":true}, {"color":"red","kind":"elephant","revealed":true},
+        null, {"color":"red","kind":"soldier","revealed":true}, null, null,
+        {"color":"black","kind":"general","revealed":false}, null, null, {"color":"black","kind":"soldier","revealed":false},
+        null, {"color":"red","kind":"soldier","revealed":true}, null, null
+      ]
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "opening_all_hidden": {
+    "_skipped": "seed-based board not comparable across PRNGs"
+  },
+  "midgame_capture_opportunity": {
+    "baseline": {
+      "type": "move",
+      "src": 5,
+      "dst": 1
+    },
+    "v1": {
+      "type": "move",
+      "src": 5,
+      "dst": 1
+    },
+    "v2": {
+      "type": "move",
+      "src": 5,
+      "dst": 1
+    }
+  },
+  "general_at_risk": {
+    "baseline": {
+      "type": "move",
+      "src": 5,
+      "dst": 1
+    },
+    "v1": {
+      "type": "move",
+      "src": 5,
+      "dst": 1
+    },
+    "v2": {
+      "type": "move",
+      "src": 5,
+      "dst": 1
+    }
+  },
+  "cannon_screen_capture": {
+    "baseline": {
+      "type": "capture",
+      "src": 0,
+      "dst": 8
+    },
+    "v1": {
+      "type": "capture",
+      "src": 0,
+      "dst": 8
+    },
+    "v2": {
+      "type": "capture",
+      "src": 0,
+      "dst": 8
+    }
+  },
+  "midgame_with_hidden_pool": {
+    "baseline": {
+      "type": "capture",
+      "src": 0,
+      "dst": 1
+    },
+    "v1": {
+      "type": "capture",
+      "src": 0,
+      "dst": 1
+    },
+    "v2": {
+      "type": "capture",
+      "src": 0,
+      "dst": 1
+    }
+  }
+}
