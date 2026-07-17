@@ -33,7 +33,7 @@ An 8×4 board (32 squares), 16 pieces per side across 7 kinds, all starting face
 Capture rule (`engine.py::can_capture`):
 
 ```math
-\text{can_capture}(a, d) =
+\text{can\_capture}(a, d) =
 \begin{cases}
 \text{True} & a = \text{soldier},\ d = \text{general} \quad\text{(the one exception: a soldier can capture the general)} \\
 \text{False} & a = \text{general},\ d = \text{soldier} \quad\text{(the general cannot capture a soldier)} \\
@@ -134,20 +134,20 @@ rookie/casual/adept are **not** actively developed in this repo — they're exis
 - Negamax → **Alpha-Beta**: 3–10× faster at the same depth, enough headroom to reach depth=4
 - Move ordering (captures sorted by rank, descending) to make alpha-beta cutoffs effective
 - **Flip actions now use a true expected value**: the hidden pool follows a known Categorical distribution (unlike the general POMDP case, which needs particle-filter approximation — here the pool of hidden piece colors/kinds is exactly enumerable and countable), so the 14 possible outcomes are weighted and averaged rather than scored by heuristic
-- Evaluation: $`\text{eval} = W_M \cdot \Delta_{\text{material}} + W_H \cdot \text{hidden_bias}`$, with $`W_M=1.0,\ W_H=0.5`$
+- Evaluation: $`\text{eval} = W_M \cdot \Delta_{\text{material}} + W_H \cdot \text{hidden\_bias}`$, with $`W_M=1.0,\ W_H=0.5`$
 - The root-level flip still uses expectation expansion, but is **not** recursively expanded inside the alpha-beta tree (to avoid unbalancing the tree with 14 outcome branches)
 
 ### v2 / elite (`policy_v2_bayes.py`)
 On top of v1's material/hidden_bias, three belief-aware terms are added. For one of our revealed pieces $`i`$ (kind $`k_i`$, rank $`\text{rank}(k_i)`$) adjacent to a hidden square, the expected threat is:
 
 ```math
-\text{threat} = \sum_{i \in \text{our revealed pieces}} \sum_{j \in N(i) \cap \text{hidden}} \text{rank}(k_i) \sum_{k'\,:\, \text{can_capture}(k', k_i)} P(\text{opp}, k')
+\text{threat} = \sum_{i \in \text{our revealed pieces}} \sum_{j \in N(i) \cap \text{hidden}} \text{rank}(k_i) \sum_{k'\,:\, \text{can\_capture}(k', k_i)} P(\text{opp}, k')
 ```
 
 where $`P(\text{opp}, k')`$ is the probability that the hidden pool still contains an opponent piece of kind $k'$ (the hidden-pool distribution is known exactly, as above). `belief_opportunity` is the symmetric term (the expected gain from our revealed pieces adjacent to hidden squares that might flip into a capturable enemy piece), and `general_at_risk` is a large 0/1 penalty applied when the general is threatened by a revealed piece or a high-probability enemy soldier. The full evaluation function:
 
 ```math
-\text{eval}_2 = W_M \Delta_{\text{material}} + W_H\, \text{hidden_bias} - W_T\, \Delta_{\text{threat}} + W_O\, \Delta_{\text{opportunity}} - W_G\, \Delta_{\text{gar}}
+\text{eval}_2 = W_M \Delta_{\text{material}} + W_H\, \text{hidden\_bias} - W_T\, \Delta_{\text{threat}} + W_O\, \Delta_{\text{opportunity}} - W_G\, \Delta_{\text{gar}}
 ```
 
 | Symbol | Constant | Current value | Note |
@@ -289,8 +289,8 @@ On Windows, prefix any script with `PYTHONUTF8=1` to avoid a `UnicodeEncodeError
 Three candidate directions for HL loop iter3 (not started yet, see "Self-reflection on iteration direction" in `VERSION_LOG.md`):
 
 1. **Endgame table**: switch to an "aggressively hunt, don't avoid combat" strategy once the revealed-piece count drops to ≤ 10, to reduce excessive endgame draws
-2. **Anti-draw penalty**: add $`-W_{\text{draw}} \times \text{no_progress_streak}`$ to the evaluation, so the NPC actively avoids being dragged into a draw
-3. **Dynamic weighting**: $`W_{\text{BELIEF_THREAT_V2}} = f(\text{revealed_ratio})`$ — conservative in the opening, more aggressive in the endgame
+2. **Anti-draw penalty**: add $`-W_{\text{draw}} \times \text{no\_progress\_streak}`$ to the evaluation, so the NPC actively avoids being dragged into a draw
+3. **Dynamic weighting**: $`W_{\text{BELIEF\_THREAT\_V2}} = f(\text{revealed\_ratio})`$ — conservative in the opening, more aggressive in the endgame
 
 Other pending items: actually run `calibrate_rtp.py` calibration for rookie/casual/adept/elite, add endgame test cases, and re-run the full 4×6 RTP grid once iter2 has fully landed.
 

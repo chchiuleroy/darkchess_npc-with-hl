@@ -32,14 +32,14 @@
 
 吃子規則（`engine.py::can_capture`）：
 
-$$
+```math
 \text{can\_capture}(a, d) =
 \begin{cases}
 \text{True} & a = \text{soldier},\ d = \text{general} \quad\text{(卒可吃將，唯一例外)} \\
 \text{False} & a = \text{general},\ d = \text{soldier} \quad\text{(將不可吃卒)} \\
 \text{rank}(a) \ge \text{rank}(d) & \text{otherwise}
 \end{cases}
-$$
+```
 
 其他規則細節：
 - **翻棋（flip）**：任何暗棋格都能翻開當作一手棋；玩家陣營由**第一次翻棋翻到的顏色**動態決定，不是預先指定
@@ -131,29 +131,29 @@ rookie/casual/adept 三級目前**不是**這個 repo 的研發對象，只是�
 - Negamax → **Alpha-Beta**，同深度快 3–10 倍，可拉到 depth=4
 - Move ordering（capture 依 rank 降冪）配合 alpha-beta cutoff
 - **Flip 動作改算真正期望值**：暗棋池服從已知的 Categorical 分佈（非一般 POMDP 需要 particle filter 近似的情況——因為暗棋顏色種類是可精確列舉、精確計數的離散分佈），對 14 種可能結果加權平均，而非套用啟發式
-- Evaluation：$\text{eval} = W_M \cdot \Delta_{\text{material}} + W_H \cdot \text{hidden\_bias}$，權重 $W_M=1.0,\ W_H=0.5$
+- Evaluation：$`\text{eval} = W_M \cdot \Delta_{\text{material}} + W_H \cdot \text{hidden\_bias}`$，權重 $`W_M=1.0,\ W_H=0.5`$
 - Root 層 flip 走期望值展開，但**不遞迴展開進 alpha-beta 樹**（避免 14 種結果分支讓樹失衡）
 
 ### v2 / elite（`policy_v2_bayes.py`）
-在 v1 的 material/hidden_bias 之上，加入三項 belief-aware 分數。對我方明子 $i$（種類 $k_i$，rank 為 $\text{rank}(k_i)$）鄰接一顆暗棋格時的期望威脅：
+在 v1 的 material/hidden_bias 之上，加入三項 belief-aware 分數。對我方明子 $`i`$（種類 $`k_i`$，rank 為 $`\text{rank}(k_i)`$）鄰接一顆暗棋格時的期望威脅：
 
-$$
+```math
 \text{threat} = \sum_{i \in \text{我方明子}} \sum_{j \in N(i) \cap \text{暗棋}} \text{rank}(k_i) \sum_{k'\,:\, \text{can\_capture}(k', k_i)} P(\text{opp}, k')
-$$
+```
 
-其中 $P(\text{opp}, k')$ 是「暗棋池裡還有一顆敵方 $k'$」的機率（暗棋池分佈精確已知，見上）。`belief_opportunity` 是對稱項（我方明子鄰接暗棋、若翻出可被我吃的敵子的期望收益），`general_at_risk` 則是將/帥被明子或高機率敵方卒威脅時的 0/1 極大 penalty。總評估函數：
+其中 $`P(\text{opp}, k')`$ 是「暗棋池裡還有一顆敵方 $`k'`$」的機率（暗棋池分佈精確已知，見上）。`belief_opportunity` 是對稱項（我方明子鄰接暗棋、若翻出可被我吃的敵子的期望收益），`general_at_risk` 則是將/帥被明子或高機率敵方卒威脅時的 0/1 極大 penalty。總評估函數：
 
-$$
+```math
 \text{eval}_2 = W_M \Delta_{\text{material}} + W_H\, \text{hidden\_bias} - W_T\, \Delta_{\text{threat}} + W_O\, \Delta_{\text{opportunity}} - W_G\, \Delta_{\text{gar}}
-$$
+```
 
 | 符號 | 常數 | 現值 | 備註 |
 |---|---|---:|---|
-| $W_M$ | `W_MATERIAL_V2` | 1.0 | |
-| $W_H$ | `W_HIDDEN_BIAS_V2` | 0.5 | |
-| $W_T$ | `W_BELIEF_THREAT_V2` | 0.20 | HL loop iter1 sweep 出的 sweet spot（原 0.30） |
-| $W_O$ | `W_BELIEF_OPPORTUNITY_V2` | 0.15 | HL loop iter2 新增 |
-| $W_G$ | `W_GENERAL_AT_RISK_V2` | 3.0 | HL loop iter2 新增 |
+| $`W_M`$ | `W_MATERIAL_V2` | 1.0 | |
+| $`W_H`$ | `W_HIDDEN_BIAS_V2` | 0.5 | |
+| $`W_T`$ | `W_BELIEF_THREAT_V2` | 0.20 | HL loop iter1 sweep 出的 sweet spot（原 0.30） |
+| $`W_O`$ | `W_BELIEF_OPPORTUNITY_V2` | 0.15 | HL loop iter2 新增 |
+| $`W_G`$ | `W_GENERAL_AT_RISK_V2` | 3.0 | HL loop iter2 新增 |
 
 搜尋深度 `MAX_DEPTH_V2 = 3`（對齊 HTML 端 `V2_DEPTH`；depth=4 每手 400ms+ 且對 skill=3 玩家實測反而更弱，見 VERSION_LOG.md）。
 
@@ -161,9 +161,9 @@ $$
 
 這個遊戲不是單純比輸贏，而是每手棋都有虛擬「投入／賠付」：開局成本、翻棋成本、走棋成本會累加進 wagered；吃子依棋子 rank 給獎勵、贏局/和局有 bonus，累加進 payout。**RTP（Return To Player）** 是遊戲經濟設計的核心指標：
 
-$$
+```math
 \text{RTP} = \frac{\sum \text{payout}}{\sum \text{wagered}}
-$$
+```
 
 `harness/test_vs_weak.py::DEFAULT_PARAMS`：
 
@@ -286,8 +286,8 @@ Windows 上執行任何一支腳本都建議加 `PYTHONUTF8=1` 前綴，避免�
 HL loop iter3 三個候選方向（尚未動工，見 `VERSION_LOG.md`「迭代方向的自我反省」）：
 
 1. **Endgame table**：明子數 ≤ 10 時切換成「積極追殺、不避戰」策略，緩解殘局和局過多的問題
-2. **反和局懲罰**：eval 加一項 $-W_{\text{draw}} \times \text{no\_progress\_streak}$，讓 NPC 主動避免拖入和局
-3. **動態權重**：$W_{\text{BELIEF\_THREAT\_V2}} = f(\text{revealed\_ratio})$，開局保守、殘局轉為激進
+2. **反和局懲罰**：eval 加一項 $`-W_{\text{draw}} \times \text{no\_progress\_streak}`$，讓 NPC 主動避免拖入和局
+3. **動態權重**：$`W_{\text{BELIEF\_THREAT\_V2}} = f(\text{revealed\_ratio})`$，開局保守、殘局轉為激進
 
 其餘待辦：對 rookie/casual/adept/elite 實際跑 `calibrate_rtp.py` 校準、補殘局測試案例、iter2 落地後重跑完整 4×6 RTP grid。
 
