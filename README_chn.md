@@ -1,6 +1,6 @@
 # darkchess_npc
 
-**English version**: [README.en.md](README.en.md)
+**English version**: [README.md](README.md)
 
 暗棋（Chinese Dark Chess / Banqi）瀏覽器小遊戲的 **NPC 對手研發實驗室**。用 Python 當決策邏輯的「truth source」快速迭代 AI 對手的棋力與難度分級、量化對玩家的 RTP（Return To Player）表現，驗證穩定後再同步進正式上線的 HTML/JS 版本。
 
