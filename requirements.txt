@@ -1,1 +1,2 @@
 numpy>=1.17
+scipy>=1.6  # harness/verify_rtp_monotonicity.py 的多 replicate 顯著性檢定用 scipy.stats.ttest_1samp

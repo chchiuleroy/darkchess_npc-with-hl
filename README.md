@@ -181,20 +181,20 @@ NPC strength (whether it can win or force a draw) and economic parameters (how g
 
 ### Full RTP grid (N=30/cell, move_cost=1, source: `outputs_rtp_grid.md`)
 
-> ⚠️ **This table is a snapshot from after HL loop iter1 but before iter2**: the elite column reflects only `W_BELIEF_THREAT_V2=0.20`, without iter2's `belief_opportunity` / `general_at_risk` additions. Iter2 was re-tested only at small sample size for skill=3 (N=25, see VERSION_LOG.md v2.2: 47.8% vs. this table's 53.0% — the difference reflects both a different N and iter2's added logic, so the two aren't directly comparable); skill=1/2/4 haven't been re-run under iter2's weights yet, which is one of the pending items below.
+> **Updated 2026-08-06, re-run under iter2's weights** (`harness/verify_rtp_monotonicity.py`, N=30/cell, source: `outputs_rtp_monotonicity.md`): all six columns now reflect `belief_opportunity` / `general_at_risk` on top of `W_BELIEF_THREAT_V2=0.20`. This single-run table still shows the crossover pattern in finding #4 below, **but a same-day properly-replicated re-check (N=20/cell × 5 independent replicates, one-sided t-test) found it is NOT statistically significant** — see Known Limitations before treating the numbers below as a confirmed bug.
 
 | Player skill \ NPC | rookie | casual | adept | master | challenger | elite |
 |---|---:|---:|---:|---:|---:|---:|
-| skill=1 (random) | 110.2% | 36.2% | 33.3% | 29.8% | 20.8% | **18.8%** |
-| skill=2 (captures anything) | 377.6% | 217.7% | 145.6% | 68.2% | 50.3% | 48.9% |
-| skill=3 (captures the biggest) | 370.7% | 212.2% | 158.2% | 72.6% | **46.7%** | 53.0% |
-| skill=4 (avoids recapture) | 368.2% | 255.0% | 188.5% | **90.0%** | 59.9% | 63.4% |
+| skill=1 (random) | 110.2% | 36.2% | 33.3% | 29.8% | 20.8% | **21.4%** |
+| skill=2 (captures anything) | 377.6% | 217.7% | 145.6% | 68.2% | 50.3% | 49.0% |
+| skill=3 (captures the biggest) | 370.7% | 212.2% | 158.2% | 72.6% | **46.7%** | 53.1% |
+| skill=4 (avoids recapture) | 368.2% | 255.0% | 188.5% | **90.0%** | 59.9% | 65.2% |
 
 **Key findings**:
 1. rookie/casual/adept all run RTP far above 100% against skill≥2 players (145%–378%) — "the house would go broke" economically; for now these three tiers only work as casual/practice modes
 2. master (the current live HTML NPC) lands at 90.0% against skill=4 players — right at the lower bound of the intended 90–95% target
 3. challenger is a clear step up from master: RTP against skill=3 players drops from 72.6% → 46.7%, a −26pp swing
-4. **elite shows a crossover pattern**: harsher than challenger against weak players (skill=1/2), but actually *more lenient* than challenger against mid-to-strong players (skill=3/4) — the working hypothesis is that `belief_threat` makes the NPC overly cautious against opponents that can "count ahead"; unverified so far (see Known Limitations)
+4. **elite appears to show a crossover pattern in this single-run table, but it does not survive a proper significance test**: harsher than challenger against weak players (skill=1/2), apparently more lenient than challenger against mid-to-strong players (skill=3/4) — skill=3: +6.4pp, skill=4: +5.2pp in this one N=30 run. A same-day re-check with `harness/verify_rtp_monotonicity.py`'s replicated mode (N=20/cell × 5 independent replicates, one-sided t-test p<0.05 required on top of the 5pp floor) found **no significant violation anywhere**: averaged over 5 independent replicates, skill=3's gap shrank to +2.1pp and skill=4's gap flipped sign to −1.4pp (elite back to being harsher, as expected). Conclusion: the single-run "crossover" was very likely sampling noise from one unlucky/lucky seed, not a real structural bug — see Known Limitations for why this matters before spending iter3 effort chasing it
 5. Against master and above, every player skill level has a **0% win rate**; RTP is sustained entirely by `draw_bonus`, and the draw rate climbs as player skill increases (40% draws for skill=4 vs. master)
 
 `baseline_s3_v5.txt` / `baseline_others.txt` are an earlier, larger-sample (95% CI) validation run focused on master alone; the numbers agree with the master column above (e.g. skill=3 vs. master: 71.4% CI[70.0, 72.9] vs. 72.6% above), which cross-checks consistently.
@@ -262,6 +262,12 @@ PYTHONUTF8=1 python harness/test_vs_weak.py 100 3  # N=100 games, v1 at depth=3
 # Full 4×6 RTP grid (~7 minutes)
 PYTHONUTF8=1 python harness/full_rtp_grid.py 30
 
+# Cross-tier RTP monotonicity check (Verifier node, ~10 minutes at N=30; flags but doesn't fix)
+PYTHONUTF8=1 python harness/verify_rtp_monotonicity.py 30 5.0     # N=30/cell, tol=5.0pp, point-estimate only
+PYTHONUTF8=1 python harness/verify_rtp_monotonicity.py 20 5.0 5   # + 5 independent replicates, one-sided t-test (p<0.05)
+                                                                    # required on top of the tol_pp floor — practical AND
+                                                                    # statistical significance, not just a bigger point estimate
+
 # HL loop step 2: export losing scenarios for the coding agent to read
 PYTHONUTF8=1 python harness/replay_export.py 30
 
@@ -279,7 +285,7 @@ On Windows, prefix any script with `PYTHONUTF8=1` to avoid a `UnicodeEncodeError
 ## Known limitations
 
 1. **`darkchess_rtp_sim.py` and `engine.py` duplicate rules logic**: `darkchess_rtp_sim.py` is this project's original prototype (source of the Monte Carlo RTP simulation and the skill 1-5 weak-player policy ladder); `engine.py` was later extracted as the normalized version shared by `policy_v1`/`v2`/`harness`. The two `legal_actions`/`apply_action`/`can_capture` implementations should be equivalent in principle, but they're currently two separate codebases (`engine.py`'s header comment even notes the pending TODO that `sim.py` should eventually become `from engine import *` too) — they haven't been merged, so any rules change needs to be made in both places.
-2. **elite (v2)'s crossover pattern is not fully diagnosed**: harshest against weak players, but more lenient than challenger against mid-to-strong ones; and this finding itself is based on the pre-iter2 grid (see the warning above the RTP grid) — skill=1/2/4 performance under iter2's weights hasn't been re-validated.
+2. **elite (v2)'s apparent crossover pattern did NOT survive a proper significance test — likely noise, not a real bug**: a single N=30 run on 2026-08-06 (point-estimate only, 5pp tolerance) showed skill=3/4 crossover gaps of +6.4pp/+5.2pp and was initially written up here as "confirmed." A same-day follow-up using `harness/verify_rtp_monotonicity.py`'s replicated mode (N=20/cell × 5 independent replicates + one-sided t-test, p<0.05 required on top of the 5pp floor — see the Roadmap command examples) found **zero significant violations**: averaged over 5 replicates, the skill=3 gap shrank to +2.1pp and the skill=4 gap flipped sign to −1.4pp. Lesson: a single point-estimate run at N=30 is not enough evidence to call this a confirmed structural bug — don't spend iter3 effort "fixing" it without re-running the replicated check first, and don't trust a single-run `outputs_rtp_monotonicity.md` snapshot without checking whether it used `n_replicates>=2`. (A second Codex review of the verifier script itself found the initial t-test was checking the wrong null hypothesis — `gap > 0` instead of `gap > tol_pp` — and wasn't correcting for the ~60 pairwise comparisons per run; both were fixed, and re-running N=20×5 with the corrected test still found zero violations, so the "no real bug" conclusion holds under the corrected methodology too.)
 3. **rookie/casual/adept haven't been RTP-calibrated yet** (145%–378% RTP against skill≥2 players), and `calibrate_rtp.py::get_npc()` currently only accepts `master` or `challenger` for `--npc` — it hasn't been extended to the other four tiers.
 4. **Endgame test coverage is empty**: all 5 cases in `tests/content_cases.json` are opening/midgame positions; nothing covers low-piece-count endgames or direct general-vs-general standoffs.
 5. **The RTP calibration recommendations haven't actually been run**: the capture_reward scaling factors in the table above haven't been verified with `calibrate_rtp.py` yet.
@@ -292,7 +298,7 @@ Three candidate directions for HL loop iter3 (not started yet, see "Self-reflect
 2. **Anti-draw penalty**: add $`-W_{\text{draw}} \times \text{no\_progress\_streak}`$ to the evaluation, so the NPC actively avoids being dragged into a draw
 3. **Dynamic weighting**: $`W_{\text{BELIEF\_THREAT\_V2}} = f(\text{revealed\_ratio})`$ — conservative in the opening, more aggressive in the endgame
 
-Other pending items: actually run `calibrate_rtp.py` calibration for rookie/casual/adept/elite, add endgame test cases, and re-run the full 4×6 RTP grid once iter2 has fully landed.
+Other pending items: actually run `calibrate_rtp.py` calibration for rookie/casual/adept/elite, add endgame test cases, and re-run `harness/verify_rtp_monotonicity.py` after any future policy change (rookie–elite RTP monotonicity is no longer just a one-off check — treat it as a regression gate alongside `tests/run_tests.py`).
 
 ## License
 

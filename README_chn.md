@@ -178,20 +178,20 @@ NPC 的棋力（能不能贏/逼和）與經濟參數（capture_reward 給多少
 
 ### 完整 RTP grid（N=30/格，move_cost=1，來源：`outputs_rtp_grid.md`）
 
-> ⚠️ **此表為 HL loop iter1 之後、iter2 之前的快照**：elite 欄位只反映 `W_BELIEF_THREAT_V2=0.20`，還沒有 iter2 新增的 `belief_opportunity` / `general_at_risk` 兩項。iter2 只對 skill=3 做過小樣本重測（N=25，見 VERSION_LOG.md v2.2：47.8% vs 本表的 53.0%——差在於 N 不同 + iter2 邏輯，兩者不能直接比較），skill=1/2/4 尚未在 iter2 權重下重跑，是後續規劃的待辦之一。
+> **2026-08-06 更新，已在 iter2 權重下重跑**（`harness/verify_rtp_monotonicity.py`，N=30/格，來源：`outputs_rtp_monotonicity.md`）：六個欄位現在都已反映 `W_BELIEF_THREAT_V2=0.20` 加上 iter2 新增的 `belief_opportunity` / `general_at_risk`。這份單次 N=30 的表格仍顯示下方發現 4 的雙峰異常，**但同一天用更嚴謹的 replicate 顯著性檢定（N=20/格 × 5 個獨立 replicate + 單尾 t-test）重測，發現統計上不顯著**——把這個表當成「確認的異常」之前，請先看已知限制。
 
 | 玩家 skill \ NPC | rookie | casual | adept | master | challenger | elite |
 |---|---:|---:|---:|---:|---:|---:|
-| skill=1（隨機） | 110.2% | 36.2% | 33.3% | 29.8% | 20.8% | **18.8%** |
-| skill=2（能吃就吃） | 377.6% | 217.7% | 145.6% | 68.2% | 50.3% | 48.9% |
-| skill=3（吃最大） | 370.7% | 212.2% | 158.2% | 72.6% | **46.7%** | 53.0% |
-| skill=4（避反吃） | 368.2% | 255.0% | 188.5% | **90.0%** | 59.9% | 63.4% |
+| skill=1（隨機） | 110.2% | 36.2% | 33.3% | 29.8% | 20.8% | **21.4%** |
+| skill=2（能吃就吃） | 377.6% | 217.7% | 145.6% | 68.2% | 50.3% | 49.0% |
+| skill=3（吃最大） | 370.7% | 212.2% | 158.2% | 72.6% | **46.7%** | 53.1% |
+| skill=4（避反吃） | 368.2% | 255.0% | 188.5% | **90.0%** | 59.9% | 65.2% |
 
 **關鍵發現**：
 1. rookie/casual/adept 三級對 skill≥2 玩家 RTP 都遠超 100%（145%–378%），經濟上「開賭場會破產」，目前只能當娛樂/教學模式
 2. master（現況 HTML NPC）對 skill=4 玩家 = 90.0%，剛好落在 90–95% 目標下限
 3. challenger 比 master 顯著更難：skill=3 玩家 RTP 從 72.6% → 46.7%，−26pp
-4. **elite 呈雙峰不對稱**：對弱玩家（skill=1/2）比 challenger 更狠，對中強玩家（skill=3/4）反而比 challenger 寬鬆——推測 `belief_threat` 讓 NPC 對「會算後手」的對手過度保守，尚待驗證（見已知限制）
+4. **elite 在這份單次表格裡呈雙峰不對稱，但沒通過正式顯著性檢定**：對弱玩家（skill=1/2）比 challenger 更狠，這份表格裡對中強玩家（skill=3/4）反而比 challenger 寬鬆（skill=3：+6.4pp、skill=4：+5.2pp）。同一天用 `harness/verify_rtp_monotonicity.py` 的 replicate 模式（N=20/格 × 5 個獨立 replicate，單尾 t-test p<0.05 加上 5pp 門檻同時成立）重測，**沒有發現任何違反**：5 個 replicate 平均下來，skill=3 逆轉幅度縮到 +2.1pp，skill=4 甚至變號成 −1.4pp（elite 又變回比 challenger 狠，符合原本預期）。結論：單次 N=30 跑出來的「雙峰異常」很可能只是某次剛好抽到的取樣雜訊，不是真的結構性 bug——花力氣在 iter3 修它之前，先看已知限制
 5. 對 master 以上難度，所有 skill 玩家勝率都是 **0%**，全靠 `draw_bonus` 撐 RTP；和局率隨玩家棋力上升而增加（skill=4 vs master 和局率 40%）
 
 `baseline_s3_v5.txt` / `baseline_others.txt` 是更早、更大樣本（帶 95% CI）針對 master 單一難度跑的驗證，數字與上表 master 欄一致（如 skill=3 vs master：71.4% CI[70.0, 72.9] vs 上表 72.6%），可互相印證。
@@ -259,6 +259,12 @@ PYTHONUTF8=1 python harness/test_vs_weak.py 100 3  # N=100 局，v1 depth=3
 # 完整 4×6 RTP grid（約 7 分鐘）
 PYTHONUTF8=1 python harness/full_rtp_grid.py 30
 
+# 跨難度 RTP 單調性檢查（Verifier 節點，N=30 約 10 分鐘；只挑錯不修）
+PYTHONUTF8=1 python harness/verify_rtp_monotonicity.py 30 5.0     # N=30/格, tol=5.0pp，point-estimate 判定
+PYTHONUTF8=1 python harness/verify_rtp_monotonicity.py 20 5.0 5   # 加 5 個獨立 replicate，單尾 t-test（p<0.05）
+                                                                    # 要跟 tol_pp 門檻同時成立才算違反——實務顯著
+                                                                    # + 統計顯著兩者都要過，不是單純把點估計跑大
+
 # HL loop 第 2 步：匯出失敗場景給 coding agent 讀
 PYTHONUTF8=1 python harness/replay_export.py 30
 
@@ -276,7 +282,7 @@ Windows 上執行任何一支腳本都建議加 `PYTHONUTF8=1` 前綴，避免�
 ## 已知限制
 
 1. **`darkchess_rtp_sim.py` 與 `engine.py` 邏輯重複**：`darkchess_rtp_sim.py` 是這個專案最初的原型（Monte Carlo RTP 模擬 + skill 1-5 弱玩家 policy 梯度的來源），`engine.py` 是後來抽出來給 `policy_v1`/`v2`/`harness` 共用的正規化版本。兩邊的 `legal_actions`/`apply_action`/`can_capture` 理論上該等價，但目前是兩份獨立程式碼（`engine.py` 檔頭註解也留了「將來 sim.py 也應該改成 `from engine import *`」的待辦），尚未合併，改規則時要記得兩邊都要動。
-2. **elite（v2）雙峰不對稱尚未診斷完**：對弱玩家最壓迫、對中強玩家反而比 challenger 寬鬆；且此發現本身是基於 iter2 加入前的 grid（見上方 RTP grid 的警語），iter2 權重下的 skill=1/2/4 表現尚未重新驗證。
+2. **elite（v2）看似的雙峰不對稱沒通過正式顯著性檢定——很可能是雜訊，不是真的 bug**：2026-08-06 先用單次 N=30（點估計，5pp 容許誤差）跑出 skill=3/4 逆轉 +6.4pp/+5.2pp，一度在本文件寫成「已確認」。同一天用 `harness/verify_rtp_monotonicity.py` 的 replicate 模式（N=20/格 × 5 個獨立 replicate + 單尾 t-test，p<0.05 加上 5pp 門檻同時成立，見上方 RTP grid 說明與 Roadmap 指令範例）重測，**發現零處違反**：5 個 replicate 平均後 skill=3 逆轉縮到 +2.1pp、skill=4 變號成 −1.4pp。教訓：單次 N=30 點估計不足以認定這是確認的結構性 bug——花力氣在 iter3「修」它之前，先用 replicate 模式重新驗證；也不要只看單次 `outputs_rtp_monotonicity.md` 快照就相信，要確認它是不是用 `n_replicates>=2` 跑的。（第二輪找小o review 這支 Verifier 腳本本身，抓到 t-test 虛無假設設錯——原本測「gap>0」而非「gap>tol_pp」——且每次執行約 60 次 pairwise 比較沒做多重比較校正，兩者都已修正；用修正後的邏輯重跑 N=20×5，一樣是零違反，「沒有真的 bug」這個結論在校正過的方法論下依然成立。）
 3. **rookie/casual/adept 三級尚未做 RTP 校準**（skill≥2 玩家 RTP 145%–378%），且 `calibrate_rtp.py::get_npc()` 目前 `--npc` 只接受 `master`／`challenger` 兩個值，尚未擴充支援其餘四級。
 4. **殘局測試是空白**：`tests/content_cases.json` 5 個 case 集中在開局/中盤，沒有明子數少、將帥直接對峙等殘局情境。
 5. **RTP 校準建議尚未實跑驗證**：上方「難度校準建議」表列出的 capture_reward 縮放倍率都還沒有真的用 `calibrate_rtp.py` 跑過確認。
@@ -289,7 +295,7 @@ HL loop iter3 三個候選方向（尚未動工，見 `VERSION_LOG.md`「迭代�
 2. **反和局懲罰**：eval 加一項 $`-W_{\text{draw}} \times \text{no\_progress\_streak}`$，讓 NPC 主動避免拖入和局
 3. **動態權重**：$`W_{\text{BELIEF\_THREAT\_V2}} = f(\text{revealed\_ratio})`$，開局保守、殘局轉為激進
 
-其餘待辦：對 rookie/casual/adept/elite 實際跑 `calibrate_rtp.py` 校準、補殘局測試案例、iter2 落地後重跑完整 4×6 RTP grid。
+其餘待辦：對 rookie/casual/adept/elite 實際跑 `calibrate_rtp.py` 校準、補殘局測試案例；未來任何 policy 改動後都應重跑 `harness/verify_rtp_monotonicity.py`，把跨難度 RTP 單調性當成跟 `tests/run_tests.py` 並列的回歸關卡。
 
 ## 授權
 
